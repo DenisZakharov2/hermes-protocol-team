@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hermes-protocol.example/schemas/precedent.schema.json#v5.0.0",
+  "title": "precedent",
+  "description": "Версионированный прецедент для cases/ и domain_knowledge/. Требует human approval для повышения уровня доверия.",
+  "type": "object",
+  "required": [
+    "precedent_id",
+    "project_id",
+    "type",
+    "content",
+    "created_at",
+    "version",
+    "human_approved"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "precedent_id": {
+      "type": "string",
+      "pattern": "^PREC_[A-Z0-9_]+$",
+      "description": "Идентификатор прецедента (PREC_...)."
+    },
+    "project_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["LEGAL_FINDING", "FINANCIAL_ASSUMPTION", "QUALITY_LESSON", "REGULATORY_UPDATE", "ARCHITECTURE_DECISION"],
+      "description": "Тип прецедента."
+    },
+    "title": {
+      "type": "string",
+      "description": "Заголовок прецедента."
+    },
+    "content": {
+      "type": "object",
+      "description": "Содержимое прецедента (структура произвольная)."
+    },
+    "source_artifact_hashes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^sha256:[a-f0-9]{64}$"
+      },
+      "description": "Хеши исходных артефактов, на которых основан прецедент (provenance)."
+    },
+    "human_approved": {
+      "type": "boolean",
+      "description": "Признак утверждения Человеком. Только approved=true прецеденты считаются нормативными."
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "Кто утвердил прецедент (идентификатор Человека/роли)."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Версия прецедента."
+    },
+    "supersedes": {
+      "type": "string",
+      "description": "precedent_id предыдущей версии."
+    },
+    "created_at": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/TimestampISO"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Теги для поиска прецедентов."
+    },
+    "jurisdiction_profile_id": {
+      "type": "string",
+      "description": "Профиль юрисдикции, к которому относится прецедент."
+    },
+    "schema_version": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    }
+  }
+}

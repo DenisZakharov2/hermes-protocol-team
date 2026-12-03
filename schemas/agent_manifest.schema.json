@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hermes-protocol.example/schemas/agent_manifest.schema.json#v5.0.0",
+  "title": "agent_manifest",
+  "description": "Манифест плагина-агента. Позволяет регистрировать внешних агентов без изменения Конституции.",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "name",
+    "version",
+    "skill_path",
+    "input_schemas",
+    "output_schemas",
+    "allowed_stages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "agent_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "Уникальный идентификатор агента (совместим с AgentId при регистрации)."
+    },
+    "project_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId",
+      "description": "Идентификатор проекта, в контексте которого зарегистрирован агент (отслеживаемость)."
+    },
+    "name": {
+      "type": "string",
+      "description": "Читаемое название агента."
+    },
+    "description": {
+      "type": "string",
+      "description": "Описание роли и границ агента."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Версия манифеста/агента (semver)."
+    },
+    "skill_path": {
+      "type": "string",
+      "description": "Относительный путь к SKILL.md агента."
+    },
+    "input_schemas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Имена JSON-схем входных артефактов."
+    },
+    "output_schemas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Имена JSON-схем выходных артефактов."
+    },
+    "allowed_stages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Коды этапов конвейера, на которых агент может работать."
+    },
+    "required_permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["network", "filesystem_read", "filesystem_write", "memory_read", "memory_write", "human_escalation"]
+      },
+      "description": "Требуемые разрешения агента."
+    },
+    "jurisdiction_profiles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Поддерживаемые профили юрисдикций (пусто — все)."
+    },
+    "max_tokens_per_call": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Лимит токенов на один вызов."
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 300,
+      "description": "Таймаут вызова в секундах."
+    },
+    "author": {
+      "type": "string",
+      "description": "Автор манифеста."
+    },
+    "license": {
+      "type": "string",
+      "default": "MIT",
+      "description": "Лицензия агента."
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "description": "Домашняя страница/репозиторий агента."
+    },
+    "schema_version": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    }
+  }
+}

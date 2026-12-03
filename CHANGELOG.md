@@ -1,5 +1,35 @@
 # Changelog
 
+## [5.0.0] - 2026-11-28
+
+### Added
+
+- Конституция v5.0.0 (Provenance, Jurisdiction Profiles, Observability, Flexible Pipeline)
+- Схемы: `signed_artifact`, `jurisdiction_profile`, `execution_metrics`, `agent_manifest`, `precedent`
+- `scripts/lib/signed-artifact.mjs` — подпись/верификация артефактов (только `node:crypto`)
+- `scripts/lib/jurisdiction-loader.mjs` — загрузка профилей юрисдикций с fallback на глобальный allow-list
+- `memory/domain_knowledge/jurisdictions/RU_BANKING_2026.json` — профиль банковской сферы РФ по умолчанию
+- Флаги `require_signed_artifacts`, `allow_custom_pipelines`, `allow_parallel_stages` в `schemas/common/policy-config.json`
+- Unit-тесты `tests/unit/signed-artifact.test.mjs` и негативные фикстуры `tests/fixtures/invalid/signed-*.json`
+- Примеры `examples/signed_artifact.example.json`, `examples/jurisdiction_profile.example.json`, `examples/execution_metrics.example.json`, `examples/agent_manifest.example.json`, `examples/precedent.example.json`
+- Публичный тестовый ключ верификации `memory/keys/public/agent-orchestrator-2026.pub`
+
+### Changed
+
+- Версия протокола обновлена с 4.2.0 до 5.0.0 (`package.json`, все 7 `SKILL.md`, Конституция)
+- Заменена `Hermes_Protocol_Constitution.md` на версию 5.0.0
+- Обновлены README, TECHNICAL_README, SECURITY.md
+
+### Removed
+
+- Устаревшие session-prompt/передаточные файлы в `docs/` (block-0-1, block-2, block-3)
+
+### Security
+
+- Защита от подмены артефактов в общей памяти через `content_hash` и криптографическую подпись (Constitution v5, раздел 4)
+
+Все изменения обратно совместимы с артефактами v4.2.0: новые поля и схемы опциональны, старые артефакты продолжают проходить валидацию.
+
 ## [4.2.0](https://github.com/DenisZakharov2/hermes-protocol-team/compare/v4.1.4...v4.2.0) (2026-11-26)
 
 ### Features

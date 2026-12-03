@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hermes-protocol.example/schemas/signed_artifact.schema.json#v5.0.0",
+  "title": "signed_artifact",
+  "description": "Криптографически подписанная обёртка любого артефакта Hermes Protocol. Защищает от подмены в общей памяти (cases/). Новые поля опциональны — артефакты v4.2.0 продолжают валидироваться.",
+  "type": "object",
+  "required": [
+    "artifact_type",
+    "artifact",
+    "producer_agent_id",
+    "produced_at",
+    "content_hash",
+    "signature",
+    "trust_level"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "artifact_type": {
+      "type": "string",
+      "enum": [
+        "research_output",
+        "product_strategy",
+        "business_requirements",
+        "legal_compliance_report",
+        "evaluation_report",
+        "orchestration_output",
+        "flight_log",
+        "project_aar",
+        "execution_plan",
+        "synthesist_output"
+      ],
+      "description": "Тип вложенного артефакта. Валидируется отдельно по своей схеме перед подписью."
+    },
+    "artifact": {
+      "type": "object",
+      "description": "Исходный артефакт Hermes Protocol."
+    },
+    "producer_agent_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/AgentId",
+      "description": "Агент, создавший артефакт и подпись."
+    },
+    "project_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId",
+      "description": "Идентификатор проекта, в контексте которого создан артефакт (отслеживаемость)."
+    },
+    "produced_at": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/TimestampISO",
+      "description": "Время создания подписи (ISO 8601 UTC)."
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "SHA-256 от канонического JSON (RFC 8785) артефакта без полей signature и content_hash."
+    },
+    "signature": {
+      "type": "object",
+      "required": ["algorithm", "key_id", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "enum": ["ed25519", "ecdsa-p256-sha256"],
+          "description": "Алгоритм подписи."
+        },
+        "key_id": {
+          "type": "string",
+          "description": "Идентификатор公開 ключа агента (например, agent:hermes-orchestrator:2026)."
+        },
+        "value": {
+          "type": "string",
+          "description": "Base64url-кодированная подпись над content_hash."
+        }
+      }
+    },
+    "trust_level": {
+      "type": "string",
+      "enum": ["untrusted", "agent-produced", "human-approved", "signed-and-verified"],
+      "default": "agent-produced",
+      "description": "Уровень доверия к артефакту после проверки подписи/хеша."
+    },
+    "parent_hashes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^sha256:[a-f0-9]{64}$"
+      },
+      "description": "Хеши входных артефактов, на которых построен данный (цепочка provenance)."
+    },
+    "schema_version": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    }
+  }
+}

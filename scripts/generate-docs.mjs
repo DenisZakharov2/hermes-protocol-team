@@ -50,7 +50,12 @@ const AGENT_BY_SCHEMA = {
   eval_request: 'quality-evaluator',
   evaluation_report: 'quality-evaluator',
   agent_tuning_log: 'все агенты',
-  flight_log: 'все агенты'
+  flight_log: 'все агенты',
+  signed_artifact: 'hermes-orchestrator',
+  jurisdiction_profile: 'hermes-orchestrator',
+  execution_metrics: 'hermes-orchestrator',
+  agent_manifest: 'hermes-orchestrator',
+  precedent: 'legal-compliance-counsel'
 };
 
 // Mapping of stage_code to responsible agent (for pipeline stages table)

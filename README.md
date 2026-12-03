@@ -4,11 +4,22 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Validation](https://github.com/DenisZakharov2/hermes-protocol-team/actions/workflows/validate.yml/badge.svg)
 
-> **Статус:** версия 4.2.0 — действующая
+> **Статус:** версия 5.0.0 — действующая
 >
 > **Лицензия:** MIT
 >
-> **Целевая юрисдикция:** Российская Федерация (банковская и финансовая сфера)
+> **Целевая юрисдикция:** конфигурируется через `jurisdiction_profile` (по умолчанию — Российская Федерация, банковская и финансовая сфера)
+>
+> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.0.0**
+
+## Новые возможности v5.0
+
+- **Provenance** — криптографическая подпись артефактов (`signed_artifact` с `content_hash`), защита от подмены в общей памяти.
+- **Jurisdiction Profiles** — конфигурируемые профили юрисдикций и allow-list вместо хардкода (по умолчанию `RU_BANKING_2026`).
+- **Flexible Pipeline** — optional-этапы, `parallel_group` и `skip_condition` в конвейере исполнения.
+- **Observability** — `execution_metrics` (длительность, токены, стоимость) и OpenTelemetry spans на каждый этап.
+- **Plugin Agents** — регистрация внешних агентов через `agent_manifest` без изменения Конституции.
+- **Trusted Memory** — версионированные прецеденты (`precedent`) с `human_approved`.
 
 ---
 

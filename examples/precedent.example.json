@@ -1,0 +1,20 @@
+{
+  "precedent_id": "PREC_LEGAL_2026_001",
+  "project_id": "SAV_DEP_2026_01",
+  "type": "LEGAL_FINDING",
+  "title": "Пример прецедента: проверка соответствия кредитного продукта 353-ФЗ",
+  "content": {
+    "finding": "Требуется полная стоимость кредита (ПСК) в рекламе",
+    "basis": "Статья 6 353-ФЗ"
+  },
+  "source_artifact_hashes": [
+    "sha256:987e19973b63db25ebf9add68de01d858d938147a5249711f64d579ac80f4907"
+  ],
+  "human_approved": true,
+  "approved_by": "Заказчик",
+  "version": 1,
+  "created_at": "2026-11-28T10:00:00Z",
+  "tags": ["353-ФЗ", "кредит", "реклама"],
+  "jurisdiction_profile_id": "RU_BANKING_2026",
+  "schema_version": "5.0.0"
+}

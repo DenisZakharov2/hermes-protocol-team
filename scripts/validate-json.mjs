@@ -4,6 +4,8 @@ import path from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { enterRepoRoot } from './lib/repo-root.mjs';
+import crypto from 'node:crypto';
+import { computeContentHash } from './lib/signed-artifact.mjs';
 
 enterRepoRoot();
 
@@ -12,7 +14,7 @@ const examplesDir = 'examples';
 const skillsDir = 'skills';
 
 // Current schema version (from package.json)
-const VERSION = '4.2.0';
+const VERSION = '5.0.0';
 
 const definitions = JSON.parse(
   fs.readFileSync(path.join(schemasDir, 'common', 'definitions.schema.json'), 'utf8')
@@ -58,6 +60,11 @@ const contractSchemaFiles = [
   'research_plan.schema.json',
   'research_task.schema.json',
   'synthesist_output.schema.json',
+  'agent_manifest.schema.json',
+  'execution_metrics.schema.json',
+  'jurisdiction_profile.schema.json',
+  'precedent.schema.json',
+  'signed_artifact.schema.json',
 ];
 
 for (const schemaFile of contractSchemaFiles) {
@@ -988,6 +995,72 @@ function flightLogInvariantErrors(data, validators, orchestrationOutput) {
   return errors;
 }
 
+const PUBLIC_KEYS_DIR = path.join(process.cwd(), 'memory', 'keys', 'public');
+
+function loadPublicKeys() {
+  const keys = new Map();
+  try {
+    if (fs.existsSync(PUBLIC_KEYS_DIR)) {
+      for (const file of fs.readdirSync(PUBLIC_KEYS_DIR)) {
+        if (file.endsWith('.pem') || file.endsWith('.pub')) {
+          keys.set(file.replace(/\.(pem|pub)$/, ''), fs.readFileSync(path.join(PUBLIC_KEYS_DIR, file)));
+        }
+      }
+    }
+  } catch {
+    // ключи absent в CI — проверка подписи пропускается, хеш продолжает защищать целостность
+  }
+  return keys;
+}
+
+const PUBLIC_KEYS = loadPublicKeys();
+
+/**
+ * Инвариант signed_artifact: целостность content_hash (всегда, без ключей) +
+ * криптографическая подпись, если доступны публичные ключи (Constitution v5, раздел 4).
+ * Оркестратор подписывает артефакты перед записью в память; ключи живут в
+ * memory/keys/public/ (gitignored), поэтому в CI проверяется только хеш.
+ */
+function signedArtifactInvariantErrors(data) {
+  const errors = [];
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    errors.push('signed_artifact must be an object');
+    return errors;
+  }
+  // 1. Content hash — защита от подмены артефакта в памяти
+  const expectedHash = computeContentHash(data.artifact || data);
+  if (data.content_hash !== expectedHash) {
+    errors.push(`content_hash mismatch: expected ${expectedHash}, got ${data.content_hash}`);
+  }
+  // 2. Подпись — только при наличии ключей
+  if (data.signature && typeof data.signature === 'object') {
+    const { algorithm, key_id, value } = data.signature;
+    const publicKey = PUBLIC_KEYS.get(key_id);
+    if (!publicKey) {
+      errors.push(`unknown key_id: ${key_id}`);
+    } else {
+      try {
+        const signatureBuffer = Buffer.from(value, 'base64url');
+        const hashData = Buffer.from(data.content_hash);
+        let verified = false;
+        if (algorithm === 'ed25519') {
+          verified = crypto.verify(null, hashData, publicKey, signatureBuffer);
+        } else if (algorithm === 'ecdsa-p256-sha256') {
+          verified = crypto.verify('sha256', hashData, publicKey, signatureBuffer);
+        } else {
+          errors.push(`unsupported algorithm: ${algorithm}`);
+        }
+        if (!verified && !errors.some((e) => e.includes('unsupported algorithm'))) {
+          errors.push('signature verification failed');
+        }
+      } catch (err) {
+        errors.push(`signature verification error: ${err.message}`);
+      }
+    }
+  }
+  return errors;
+}
+
 const invariantChecks = {
   execution_plan: executionPlanInvariantErrors,
   evaluation_report: evaluationReportInvariantErrors,
@@ -998,6 +1071,7 @@ const invariantChecks = {
   product_strategy: productStrategyInvariantErrors,
   project_aar: projectAarInvariantErrors,
   flight_log: flightLogInvariantErrors,
+  signed_artifact: signedArtifactInvariantErrors,
 };
 
 const schemaFiles = fs

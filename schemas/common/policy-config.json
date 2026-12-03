@@ -10,8 +10,15 @@
     "self_healing_max_attempts": 3,
     "legal_checkin_max_iterations": 3
   },
+  "security": {
+    "require_signed_artifacts": false,
+    "allowed_signature_algorithms": ["ed25519", "ecdsa-p256-sha256"],
+    "public_keys_path": "memory/keys/public/"
+  },
   "pipeline": {
-    "mandatory_stages": 11
+    "mandatory_stages": 11,
+    "allow_custom_pipelines": true,
+    "allow_parallel_stages": true
   },
   "quality": {
     "axes": [

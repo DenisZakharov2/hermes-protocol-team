@@ -1,0 +1,42 @@
+{
+  "artifact_type": "research_output",
+  "project_id": "SAV_DEP_2026_01",
+  "artifact": {
+    "task_id": "REQ_RES_2026_01",
+    "project_id": "SAV_DEP_2026_01",
+    "key_takeaways": [
+      "Ставка рефинансирования ЦБ РФ на дату исследования — X% годовых."
+    ],
+    "quantifiable_metrics": [
+      {
+        "metric_name": "Ключевая ставка",
+        "value": 21,
+        "unit": "% годовых",
+        "source_id": "SRC_CBR_2026_001"
+      }
+    ],
+    "conflicts_and_limitations": [],
+    "sources": [
+      {
+        "source_id": "SRC_CBR_2026_001",
+        "url": "https://cbr.ru/eng/key-principles/",
+        "tier_level": "TIER_1",
+        "reliability_score": 0.95,
+        "illustrative": false
+      }
+    ],
+    "data_origin": "untrusted",
+    "schema_version": "5.0.0"
+  },
+  "producer_agent_id": "multi-source-researcher",
+  "produced_at": "2026-11-28T10:00:00Z",
+  "content_hash": "sha256:987e19973b63db25ebf9add68de01d858d938147a5249711f64d579ac80f4907",
+  "signature": {
+    "algorithm": "ed25519",
+    "key_id": "agent-orchestrator-2026",
+    "value": "br8Qs9wo4BV5UfCRZAA0AKZiBqMT4Qm8s8uzk2pZva-wHLFer5A4gnYEz8BX59t_oFqXgFnFohLjq_SQ4Ug1CA"
+  },
+  "trust_level": "agent-produced",
+  "parent_hashes": [],
+  "schema_version": "5.0.0"
+}

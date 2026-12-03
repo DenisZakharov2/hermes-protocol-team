@@ -20,6 +20,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
+import crypto from 'node:crypto';
+import { computeContentHash } from '../scripts/lib/signed-artifact.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,7 +47,15 @@ const definitions = JSON.parse(fs.readFileSync(definitionsPath, 'utf8'));
 
 const ajv = new Ajv({ allErrors: true, strict: true, strictRequired: true });
 addFormats(ajv);
+// Allow x-i18n keyword for bilingual schema extensions (title_ru, description_ru, enum_labels_ru)
+// It's metadata only - no validation needed
+ajv.addKeyword({
+  keyword: 'x-i18n',
+  metaSchema: { type: 'object' },
+  validate: () => true
+});
 ajv.addSchema(definitions);
+ajv.addSchema(definitions, 'urn:hermes-protocol:schemas:common:definitions.schema.json');
 
 // Load quality weights
 const QUALITY_WEIGHTS_PATH = path.join(schemasDir, 'common', 'quality-weights.json');
@@ -207,11 +217,26 @@ const schemaFiles = fs
   .filter((file) => file.endsWith('.schema.json'))
   .sort();
 
+// Регистрируем все схемы под своим $id (без фрагмента версии) и legacy URN,
+// чтобы кросс-схемные $ref (urn:...) резолвились при компиляции каждого валидатора.
+for (const schemaFile of schemaFiles) {
+  const schema = JSON.parse(fs.readFileSync(path.join(schemasDir, schemaFile), 'utf8'));
+  if (schema.$id) {
+    ajv.addSchema(schema, schema.$id.split('#')[0]);
+  }
+  ajv.addSchema(schema, `urn:hermes-protocol:schemas:${schemaFile}`);
+}
+
 const validators = new Map();
 for (const schemaFile of schemaFiles) {
   const base = schemaFile.replace('.schema.json', '');
   const schema = JSON.parse(fs.readFileSync(path.join(schemasDir, schemaFile), 'utf8'));
-  validators.set(base, ajv.compile(schema));
+  const schemaId = schema.$id || `urn:hermes-protocol:schemas:${schemaFile}`;
+  const validator = ajv.getSchema(schemaId);
+  if (!validator) {
+    throw new Error(`Schema not registered in Ajv: ${schemaId}`);
+  }
+  validators.set(base, validator);
 }
 
 // Load orchestration outputs for cross-checking
@@ -708,6 +733,68 @@ function projectAarInvariantErrors(data) {
   return errors;
 }
 
+const PUBLIC_KEYS_DIR = path.join(REPO_ROOT, 'memory', 'keys', 'public');
+
+function loadPublicKeys() {
+  const keys = new Map();
+  try {
+    if (fs.existsSync(PUBLIC_KEYS_DIR)) {
+      for (const file of fs.readdirSync(PUBLIC_KEYS_DIR)) {
+        if (file.endsWith('.pem') || file.endsWith('.pub')) {
+          keys.set(file.replace(/\.(pem|pub)$/, ''), fs.readFileSync(path.join(PUBLIC_KEYS_DIR, file)));
+        }
+      }
+    }
+  } catch {
+    // ключи absent в CI — проверка подписи пропускается, хеш продолжает защищать целостность
+  }
+  return keys;
+}
+
+const PUBLIC_KEYS = loadPublicKeys();
+
+/**
+ * Инвариант signed_artifact: целостность content_hash (всегда) +
+ * криптографическая подпись при наличии публичных ключей (Constitution v5, раздел 4).
+ */
+function signedArtifactInvariantErrors(data) {
+  const errors = [];
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    errors.push('signed_artifact must be an object');
+    return errors;
+  }
+  const expectedHash = computeContentHash(data.artifact || data);
+  if (data.content_hash !== expectedHash) {
+    errors.push(`content_hash mismatch: expected ${expectedHash}, got ${data.content_hash}`);
+  }
+  if (data.signature && typeof data.signature === 'object') {
+    const { algorithm, key_id, value } = data.signature;
+    const publicKey = PUBLIC_KEYS.get(key_id);
+    if (!publicKey) {
+      errors.push(`unknown key_id: ${key_id}`);
+    } else {
+      try {
+        const signatureBuffer = Buffer.from(value, 'base64url');
+        const hashData = Buffer.from(data.content_hash);
+        let verified = false;
+        if (algorithm === 'ed25519') {
+          verified = crypto.verify(null, hashData, publicKey, signatureBuffer);
+        } else if (algorithm === 'ecdsa-p256-sha256') {
+          verified = crypto.verify('sha256', hashData, publicKey, signatureBuffer);
+        } else {
+          errors.push(`unsupported algorithm: ${algorithm}`);
+        }
+        if (!verified && !errors.some((e) => e.includes('unsupported algorithm'))) {
+          errors.push('signature verification failed');
+        }
+      } catch (err) {
+        errors.push(`signature verification error: ${err.message}`);
+      }
+    }
+  }
+  return errors;
+}
+
 const invariantChecks = {
   execution_plan: executionPlanInvariantErrors,
   evaluation_report: evaluationReportInvariantErrors,
@@ -718,6 +805,7 @@ const invariantChecks = {
   product_strategy: productStrategyInvariantErrors,
   project_aar: projectAarInvariantErrors,
   flight_log: flightLogInvariantErrors,
+  signed_artifact: signedArtifactInvariantErrors,
 };
 
 function evalRequestInvariantErrors(data, validators) {

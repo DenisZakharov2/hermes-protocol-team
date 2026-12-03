@@ -1,0 +1,26 @@
+{
+  "artifact_type": "research_output",
+  "artifact": {
+    "task_id": "REQ_RES_2026_01",
+    "project_id": "SAV_DEP_2026_01",
+    "key_takeaways": [
+      "Неизвестный ключ подписи"
+    ],
+    "quantifiable_metrics": [],
+    "conflicts_and_limitations": [],
+    "sources": [],
+    "data_origin": "untrusted",
+    "schema_version": "5.0.0"
+  },
+  "producer_agent_id": "multi-source-researcher",
+  "produced_at": "2026-11-28T10:00:00Z",
+  "content_hash": "sha256:024e906a4bf191377e2c9ba130cf818e98611c44b934741f49c2836d369b95ae",
+  "signature": {
+    "algorithm": "ed25519",
+    "key_id": "agent:unknown-key:9999",
+    "value": "BASE64URL_SOME_SIGNATURE_VALUE_XXXXXX"
+  },
+  "trust_level": "agent-produced",
+  "parent_hashes": [],
+  "schema_version": "5.0.0"
+}

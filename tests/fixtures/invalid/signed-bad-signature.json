@@ -1,0 +1,26 @@
+{
+  "artifact_type": "research_output",
+  "artifact": {
+    "task_id": "REQ_RES_2026_01",
+    "project_id": "SAV_DEP_2026_01",
+    "key_takeaways": [
+      "Подпись не совпадает с хешом"
+    ],
+    "quantifiable_metrics": [],
+    "conflicts_and_limitations": [],
+    "sources": [],
+    "data_origin": "untrusted",
+    "schema_version": "5.0.0"
+  },
+  "producer_agent_id": "multi-source-researcher",
+  "produced_at": "2026-11-28T10:00:00Z",
+  "content_hash": "sha256:f8effcb47a03b55b27bd48c2375efd6bbf0b37a3d4b835c11498a6cd2a7667df",
+  "signature": {
+    "algorithm": "ed25519",
+    "key_id": "agent-orchestrator-2026",
+    "value": "BASE64URL_TAMPERED_SIGNATURE_VALUE_XXXXXX"
+  },
+  "trust_level": "agent-produced",
+  "parent_hashes": [],
+  "schema_version": "5.0.0"
+}
