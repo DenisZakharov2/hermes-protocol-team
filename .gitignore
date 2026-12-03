@@ -39,12 +39,13 @@ Thumbs.db
 *.log
 
 # Local memory: runtime-содержимое не коммитится, шаблон структуры — коммитится.
-# Политика allow-list живёт в schemas/common/source-allowlist.json;
-# memory/domain_knowledge/sources/allowlist.json — только runtime-копия.
+# Исключения: публичные ключи верификации подписей (CI-регистр) и справочник профилей юрисдикций (конфиг, как source-allowlist.json).
 /memory/**
 !/memory/**/
 !/memory/**/.gitkeep
 !/memory/README.md
+!/memory/keys/public/*.pub
+!/memory/domain_knowledge/jurisdictions/*.json
 
 # CI / Misc
 .cline-home/

@@ -1,7 +1,7 @@
 ---
 name: product-manager
 description: "Разработчик финансовых продуктов, услуг и стратегий"
-version: 4.2.0
+version: 5.0.0
 ---
 
 # Product Manager & Financial Strategist skill (product-manager)

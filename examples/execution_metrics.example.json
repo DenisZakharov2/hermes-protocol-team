@@ -1,0 +1,40 @@
+{
+  "project_id": "SAV_DEP_2026_01",
+  "started_at": "2026-11-28T09:00:00Z",
+  "finished_at": "2026-11-28T10:30:00Z",
+  "stage_metrics": [
+    {
+      "stage_code": "RESEARCH",
+      "agent_id": "multi-source-researcher",
+      "duration_ms": 12000,
+      "token_usage": {
+        "prompt_tokens": 800,
+        "completion_tokens": 400,
+        "total_tokens": 1200,
+        "cached_tokens": 0
+      },
+      "cost_usd": 0.006,
+      "status": "SUCCESS",
+      "retry_count": 0
+    },
+    {
+      "stage_code": "QUALITY_AUDIT",
+      "agent_id": "quality-evaluator",
+      "duration_ms": 5000,
+      "token_usage": {
+        "prompt_tokens": 600,
+        "completion_tokens": 200,
+        "total_tokens": 800,
+        "cached_tokens": 0
+      },
+      "cost_usd": 0.004,
+      "status": "SUCCESS",
+      "retry_count": 0
+    }
+  ],
+  "total_tokens": 2000,
+  "total_cost_usd": 0.01,
+  "overall_quality_score": 92,
+  "human_approval_count": 2,
+  "schema_version": "5.0.0"
+}

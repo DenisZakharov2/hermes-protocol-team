@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hermes-protocol.example/schemas/jurisdiction_profile.schema.json#v5.0.0",
+  "title": "jurisdiction_profile",
+  "description": "Конфигурируемый профиль юрисдикции и домена. Заменяет хардкод allow-list и legal stack. Активный профиль определяется полем jurisdiction_profile_id в запросе/плане выполнения.",
+  "type": "object",
+  "required": [
+    "profile_id",
+    "name",
+    "source_allowlist",
+    "legal_stack_ref",
+    "domain_contexts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9_]+$",
+      "examples": ["RU_BANKING_2026", "EU_GDPR_2026", "US_FINRA_2026"],
+      "description": "Идентификатор профиля (UPPER_SNAKE_CASE)."
+    },
+    "project_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId",
+      "description": "Идентификатор проекта, в контексте которого используется профиль (отслеживаемость)."
+    },
+    "name": {
+      "type": "string",
+      "description": "Читаемое название профиля."
+    },
+    "description": {
+      "type": "string",
+      "description": "Описание профиля и области применения."
+    },
+    "source_allowlist": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Разрешённые домены источников данных (замена глобального allow-list)."
+    },
+    "blocked_domains": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]+$"
+      },
+      "description": "Явный deny-list (приоритет над allow-list)."
+    },
+    "legal_stack_ref": {
+      "type": "string",
+      "description": "Относительный путь к файлу норм (законы, акты ЦБ РФ, судебная практика)."
+    },
+    "domain_contexts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Допустимые доменные контексты проекта."
+    },
+    "financial_model_templates": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["NII_NIM_COF", "LTV_CAC", "RICE", "CUSTOM"]
+      },
+      "description": "Доступные шаблоны финансовой модели для профиля."
+    },
+    "required_quality_axes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Обязательные оси качества для проектов профиля."
+    },
+    "pii_masking_rules": {
+      "type": "object",
+      "properties": {
+        "mask_passport": { "type": "boolean" },
+        "mask_phone": { "type": "boolean" },
+        "mask_email": { "type": "boolean" }
+      },
+      "description": "Правила маскирования персональных данных."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Версия профиля (semver)."
+    },
+    "schema_version": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    }
+  }
+}

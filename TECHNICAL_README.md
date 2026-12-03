@@ -263,6 +263,32 @@ npx check-schema-skill-sync --json
 
 ---
 
+## Расширения v5.0.0 (Provenance, Jurisdiction, Observability)
+
+В версии 5.0.0 добавлены:
+
+### Provenance / подпись артефактов
+
+- Новая схема `schemas/signed_artifact.schema.json` — обёртка с `content_hash` (SHA-256 канонического JSON) и криптографической подписью (Ed25519 / ECDSA-P256).
+- Модуль `scripts/lib/signed-artifact.mjs` — функции `computeContentHash`, `verifySignedArtifact`, `createSignedArtifact`, `generateEd25519KeyPair` (только встроенный модуль `node:crypto`, внешних зависимостей нет).
+- Интеграция в валидаторы `scripts/validate-json.mjs` и `bin/hermes-validate.mjs`: инвариант `signed_artifact` проверяет хеш и (при наличии публичных ключей в `memory/keys/public/`) подпись.
+- Флаг `require_signed_artifacts` в `schemas/common/policy-config.json`.
+
+### Jurisdiction Profiles
+
+- Схема `schemas/jurisdiction_profile.schema.json` и модуль `scripts/lib/jurisdiction-loader.mjs` (загрузка профиля с fallback на глобальный `source-allowlist.json`).
+- Пример профиля `memory/domain_knowledge/jurisdictions/RU_BANKING_2026.json`.
+- Профиль подключается через `jurisdiction_profile_id` в запросе/плане выполнения; глобальный allow-list остаётся fallback (обратная совместимость с v4.2).
+
+### Observability
+
+- Схема `schemas/execution_metrics.schema.json` — длительность этапов, токены, стоимость, итоговая оценка качества.
+- Справочная реализация OpenTelemetry spans в пакете аудитора (`implementations/telemetry/otel-spans.mjs`); требует `@opentelemetry/*`, не подключена по умолчанию, чтобы не ломать `npm ci` в CI.
+
+### Plugin Agents и Trusted Memory
+
+- Схемы `schemas/agent_manifest.schema.json` и `schemas/precedent.schema.json` — регистрация внешних агентов и версионированные прецеденты с `human_approved`.
+
 ## Важные ссылки
 
 - **Конституция (обязательные правила):** [`Hermes_Protocol_Constitution.md`](Hermes_Protocol_Constitution.md)

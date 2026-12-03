@@ -254,6 +254,21 @@
       "expectedErrorPattern": "specific page, not a section root",
       "description": "Первичный источник указывает на корень раздела https://www.cbr.ru/ вместо конкретной страницы"
     },
+    "signed-hash-mismatch.json": {
+      "schema": "signed_artifact",
+      "expectedErrorPattern": "content_hash mismatch",
+      "description": "Подмена артефакта: content_hash не совпадает с пересчитанным хешем"
+    },
+    "signed-bad-signature.json": {
+      "schema": "signed_artifact",
+      "expectedErrorPattern": "signature verification failed",
+      "description": "Повреждённая подпись — криптографическая верификация не проходит"
+    },
+    "signed-unknown-key.json": {
+      "schema": "signed_artifact",
+      "expectedErrorPattern": "unknown key_id",
+      "description": "Подпись с неизвестным key_id — ключ не зарегистрирован"
+    },
     "flight-log-self-healing-missing-counter.json": {
       "schema": "flight_log",
       "expectedSchemaErrorPattern": "must have required property 'self_healing_attempt'",

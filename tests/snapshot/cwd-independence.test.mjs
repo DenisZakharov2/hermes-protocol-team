@@ -98,7 +98,7 @@ describe('cwd independence of repository scripts', () => {
       stdio: 'pipe',
     });
 
-    expect(output).toContain('All 21 examples are valid and covered by schemas.');
+    expect(output).toMatch(/All \d+ examples are valid and covered by schemas\./);
     expect(output).toContain('All 9 marked skill contract blocks are valid.');
     expect(fs.readdirSync(foreignDir)).toEqual([]);
   });
@@ -134,7 +134,19 @@ describe('cwd independence of repository scripts', () => {
   });
 
   it('init-memory runs from a foreign cwd and writes into the repository', () => {
+    // memory/keys/public/ содержит статические открытые ключи верификации подписей
+    // (часть репозитория, как source-allowlist.json). init-memory их не трогает,
+    // поэтому сохраняем и восстанавливаем — иначе соседний тест sync-version
+    // останется без ключа и валидация signed_artifact упадёт.
+    const keysDir = path.join(tempRepo, 'memory', 'keys', 'public');
+    const savedKeys = fs.existsSync(keysDir)
+      ? fs.readdirSync(keysDir).map((f) => ({ name: f, content: fs.readFileSync(path.join(keysDir, f)) }))
+      : [];
     fs.rmSync(path.join(tempRepo, 'memory'), { recursive: true, force: true });
+    fs.mkdirSync(keysDir, { recursive: true });
+    for (const { name, content } of savedKeys) {
+      fs.writeFileSync(path.join(keysDir, name), content);
+    }
 
     execSync(`node "${path.join(tempRepo, 'scripts/init-memory.mjs')}"`, {
       cwd: foreignDir,
