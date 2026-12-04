@@ -1048,6 +1048,26 @@ function validateArtifact(data, schemaName, outputJson) {
     return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
   }
 
+  // Provenance: automatic signed_artifact verification when data carries signature fields.
+  // Covers artifacts wrapped in signed_artifact regardless of --schema (Constitution v5, §4).
+  if (data.content_hash && data.signature && typeof data.signature === 'object') {
+    const signedErrors = signedArtifactInvariantErrors(data);
+    for (const err of signedErrors) {
+      invariantErrors.push(`signed_artifact: ${err}`);
+    }
+  }
+
+  if (invariantErrors.length > 0) {
+    if (outputJson) {
+      return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
+    }
+    console.error(`❌ Invariant validation failed (${schemaName}):`);
+    for (const err of invariantErrors) {
+      console.error(`  ${err}`);
+    }
+    return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
+  }
+
   if (outputJson) {
     return { ok: true, exitCode: 0, errors: [], phase: 'ok' };
   }
