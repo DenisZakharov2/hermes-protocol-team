@@ -1,7 +1,7 @@
 ---
 name: quality-evaluator
 description: "Автономный агент-критик и контролёр качества артефактов"
-version: 4.2.0
+version: 5.0.0
 ---
 
 # Quality Evaluator & Critic Agent skill (quality-evaluator)
@@ -161,6 +161,7 @@ version: 4.2.0
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| 5.0.0 | 2026-12-04 | Синхронизация с релизом Hermes Protocol v5.0.0: версия скилла приведена к 5.0.0 (была 4.2.0) |
 | Unreleased | 2026-11-20 | Единственный вердикт — boolean `passed`; любой CRITICAL finding блокирует передачу; MEDIUM/LOW перенесены в actionable_fixes; quality_threshold остаётся полем контракта |
 | Unreleased | 2026-11-10 | Добавлен раздел «Learned Guardrails»; имя секции унифицировано для AAR |
 | 2.1.0 | 2026-10-18 | Синхронизация с релизом 2.1.0, обновлены контракты |

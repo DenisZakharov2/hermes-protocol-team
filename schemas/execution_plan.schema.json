@@ -207,7 +207,19 @@
               "BLOCKED"
             ],
             "description": "Текущий статус этапа в жизненном цикле проекта."
-          }
+          },
+        "optional": {
+          "type": "boolean",
+          "description": "Этап опциональный — может быть пропущен без блокировки пайплайна."
+        },
+        "parallel_group": {
+          "type": "string",
+          "description": "Группа параллельного исполнения. Этапы с одинаковым parallel_group могут выполняться одновременно."
+        },
+        "skip_condition": {
+          "type": "string",
+          "description": "Условие пропуска этапа. Если условие истинно, этап пропускается без выполнения."
+        }
         },
         "additionalProperties": false
       }
