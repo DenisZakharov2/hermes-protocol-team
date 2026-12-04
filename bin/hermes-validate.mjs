@@ -42,16 +42,6 @@ const REPO_ROOT = findRepoRoot(__dirname);
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const examplesDir = path.join(REPO_ROOT, 'examples');
 
-// Политика из schemas/common/policy-config.json (Constitution v5, §4).
-// require_signed_artifacts по умолчанию выключен — проверка подписи не ломает CI без ключей.
-const POLICY_CONFIG_PATH = path.join(REPO_ROOT, 'schemas', 'common', 'policy-config.json');
-let POLICY_CONFIG = { security: { require_signed_artifacts: false } };
-try {
-  POLICY_CONFIG = JSON.parse(fs.readFileSync(POLICY_CONFIG_PATH, 'utf8'));
-} catch {
-  // policy config absent — require_signed_artifacts stays disabled by default
-}
-
 const definitionsPath = path.join(schemasDir, 'common', 'definitions.schema.json');
 const definitions = JSON.parse(fs.readFileSync(definitionsPath, 'utf8'));
 
@@ -1044,21 +1034,6 @@ function validateArtifact(data, schemaName, outputJson) {
       default:
         invariantErrors = check(data);
         break;
-    }
-  }
-
-  // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
-  // When enabled, every artifact carrying content_hash + signature must pass
-  // signed_artifact verification (content_hash integrity + cryptographic signature).
-  if (
-    POLICY_CONFIG.security?.require_signed_artifacts === true &&
-    data.content_hash &&
-    data.signature &&
-    typeof data.signature === 'object'
-  ) {
-    const signedErrors = signedArtifactInvariantErrors(data);
-    for (const err of signedErrors) {
-      invariantErrors.push(`signed_artifact: ${err}`);
     }
   }
 

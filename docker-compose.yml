@@ -1,34 +1,7 @@
 services:
-  otel-collector:
-    image: jaegertracing/all-in-one:1.58
-    container_name: hermes-otel-collector
-    ports:
-      - "4318:4318"
-      - "16686:16686"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:14269/api/services"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
   hermes-validate:
     build: .
-    container_name: hermes-protocol-validate
-    working_dir: /app
     volumes:
-      - .:/app:cached
+      - .:/app
       - /app/node_modules
-    environment:
-      - NODE_ENV=production
-      - HERMES_VALIDATE_SCHEMA=execution_plan
-      - OTEL_SERVICE_NAME=hermes-protocol-team
-      - OTEL_TRACES_EXPORTER=otlp
-      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://otel-collector:4318/v1/traces
     command: ["node", "bin/hermes-validate.mjs", "--schema", "execution_plan"]
-    depends_on:
-      otel-collector:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "bin/hermes-validate.mjs", "--help"]
-      interval: 30s
-      timeout: 10s
-      retries: 3

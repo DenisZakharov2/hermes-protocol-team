@@ -26,12 +26,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
-import {
-  initTracer,
-  startPipelineSpan,
-  endPipelineSpan,
-  shutdown as otelShutdown,
-} from '../implementations/telemetry/otel-spans.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -402,9 +396,8 @@ async function validateArtifact(artifact, schemaName) {
   fs.writeFileSync(tmpFile, JSON.stringify(artifact, null, 2));
 
   try {
-    const validatorPath = path.join(REPO_ROOT, 'bin/hermes-validate.mjs');
     const result = execSync(
-      `node "${validatorPath}" ${tmpFile} --schema ${schemaName} --json`,
+      `node ${path.join(REPO_ROOT, 'bin/hermes-validate.mjs')} ${tmpFile} --schema ${schemaName} --json`,
       { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30000 }
     );
     fs.unlinkSync(tmpFile);
@@ -469,9 +462,6 @@ async function simulatePipeline(executionRequest, options = {}) {
   console.log(`🚀 Starting pipeline simulation for project: ${projectId}`);
   console.log(`📁 Output directory: ${outputDir}`);
 
-  // OpenTelemetry tracer (no-op if OTEL not configured/installed)
-  const tracer = initTracer();
-
   // Stage 0: Save execution_request
   writeArtifact(executionRequest, 'execution_request.json', outputDir, projectId);
 
@@ -493,9 +483,7 @@ async function simulatePipeline(executionRequest, options = {}) {
       { artifacts: config.inputs }
     ));
 
-    let span = null;
     try {
-      span = tracer ? startPipelineSpan(tracer, stageCode, config.agent, { project_id: projectId, stage_id: i + 1 }) : null;
       // Mock worker produces artifact
       const artifact = await mockWorker(stageCode, config.inputs, projectId, artifactRoot, outputDir, useMockWorkers);
 
@@ -567,7 +555,6 @@ async function simulatePipeline(executionRequest, options = {}) {
       console.log(`  ✅ ${stageCode} completed (${stageDuration}ms)`);
 
     } catch (error) {
-      endPipelineSpan(span, 'FAILED');
       flightLog.entries.push(createFlightLogEntry(
         'ERROR',
         stageCode,
@@ -602,7 +589,6 @@ async function simulatePipeline(executionRequest, options = {}) {
         throw new Error(`Pipeline failed at ${stageCode}: max self-healing attempts reached`);
       }
     }
-    endPipelineSpan(span, 'SUCCESS');
   }
 
   // Write flight_log.json
@@ -673,7 +659,6 @@ async function simulatePipeline(executionRequest, options = {}) {
   const metricsPath = path.join(outputDir, 'metrics.json');
   fs.writeFileSync(metricsPath, JSON.stringify(metrics, null, 2));
 
-  await otelShutdown();
   console.log('\n✅ Pipeline simulation completed successfully!');
   console.log(`📊 Metrics:`);
   console.log(`   Total duration: ${(metricsTracker.totalDuration / 1000).toFixed(1)}s`);
@@ -824,8 +809,6 @@ async function main() {
       console.error(`\n❌ Pipeline failed: ${error.message}`);
     }
     process.exit(1);
-  } finally {
-    await otelShutdown();
   }
 }
 

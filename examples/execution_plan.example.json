@@ -41,9 +41,6 @@
       "stage_code": "PRODUCT_STRATEGY",
       "name": "Product strategy",
       "owner_agent": "product-manager",
-      "optional": false,
-      "parallel_group": null,
-      "skip_condition": null,
       "inputs": [
         "product_brief.json",
         "research_output.json"
@@ -117,9 +114,6 @@
       "stage_code": "SYNTHESIS",
       "name": "Synthesis and layout",
       "owner_agent": "research-synthesist",
-      "optional": true,
-      "parallel_group": "independent_stages",
-      "skip_condition": "budget_reached && !client_requested_synthesis",
       "inputs": [
         "brief_schema.json",
         "product_strategy.json",
