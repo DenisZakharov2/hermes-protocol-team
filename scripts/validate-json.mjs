@@ -1153,6 +1153,18 @@ for (const example of examples) {
 
   const check = invariantChecks[base];
   const invariantErrors = check ? check(data, validators, orchestrationOutput) : [];
+
+  // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
+  if (
+    POLICY_CONFIG.security?.require_signed_artifacts === true &&
+    data.content_hash &&
+    data.signature &&
+    typeof data.signature === 'object'
+  ) {
+    const signedErrors = signedArtifactInvariantErrors(data);
+    for (const err of signedErrors) invariantErrors.push(`signed_artifact: ${err}`);
+  }
+
   if (invariantErrors.length > 0) {
     failed += 1;
     console.error(`INVALID CONTRACT ${examplePath}`);
@@ -1263,6 +1275,18 @@ for (const skillFile of skillFiles) {
 
     const check = invariantChecks[base];
     const invariantErrors = check ? check(data, validators) : [];
+
+    // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
+    if (
+      POLICY_CONFIG.security?.require_signed_artifacts === true &&
+      data.content_hash &&
+      data.signature &&
+      typeof data.signature === 'object'
+    ) {
+      const signedErrors = signedArtifactInvariantErrors(data);
+      for (const err of signedErrors) invariantErrors.push(`signed_artifact: ${err}`);
+    }
+
     if (invariantErrors.length > 0) {
       failed += 1;
       console.error(`INVALID CONTRACT ${label}`);
