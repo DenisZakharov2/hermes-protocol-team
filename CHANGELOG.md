@@ -13,6 +13,7 @@
 - Unit-тесты `tests/unit/signed-artifact.test.mjs` и негативные фикстуры `tests/fixtures/invalid/signed-*.json`
 - Примеры `examples/signed_artifact.example.json`, `examples/jurisdiction_profile.example.json`, `examples/execution_metrics.example.json`, `examples/agent_manifest.example.json`, `examples/precedent.example.json`
 - Публичный тестовый ключ верификации `memory/keys/public/agent-orchestrator-2026.pub`
+- Поля гибкого конвейера в `execution_plan.schema.json`: `optional`, `parallel_group`, `skip_condition` (Constitution v5, §9 «Гибкость пайплайна»)
 
 ### Changed
 
@@ -52,6 +53,10 @@
 - README: раздел "Локальный симулятор оркестратора (simulate-pipeline)" с документацией
 - `scripts/check-schema-skill-sync.mjs` — проверка синхронизации Schema ↔ Skill: верификация required полей схем против контрактов скиллов
 - README: раздел "Проверка синхронизации Schema ↔ Skill (check-schema-skill-sync)" с документацией
+- `docker-compose.yml` — сервис `otel-collector` (Jaeger all-in-one, OTLP HTTP на 4318) и переменные `OTEL_*` для сервиса `hermes-validate`
+- `implementations/telemetry/otel-spans.mjs` — OTLP-эндпоинт (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) и имя сервиса (`OTEL_SERVICE_NAME`) из переменных окружения
+- `scripts/simulate-pipeline.mjs` — OpenTelemetry-этап через `otel-spans.mjs` на каждом из 11 этапов конвейера (no-op без настроенного collectora)
+- `bin/hermes-validate.mjs` и `scripts/validate-json.mjs` — проверка подписи по флагу `require_signed_artifacts` из `schemas/common/policy-config.json` (Constitution v5, §4)
 
 ## [4.1.0] - 2026-11-25
 

@@ -17,6 +17,17 @@
 let tracer = null;
 let sdk = null;
 
+const OTEL_SERVICE_NAME = process.env.OTEL_SERVICE_NAME || 'hermes-protocol-team';
+
+function resolveOtlpEndpoint(options = {}) {
+  return (
+    options.otlpEndpoint ||
+    process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ||
+    process.env.OTEL_EXPORTER_OTLP_ENDPOINT ||
+    'http://localhost:4318/v1/traces'
+  );
+}
+
 export function isAvailable() {
   try {
     require.resolve('@opentelemetry/api');
@@ -37,15 +48,13 @@ export function initTracer(options = {}) {
   const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
 
   sdk = new NodeSDK({
-    traceExporter: new OTLPTraceExporter({
-      url: options.otlpEndpoint || 'http://localhost:4318/v1/traces',
-    }),
+    traceExporter: new OTLPTraceExporter({ url: resolveOtlpEndpoint(options) }),
     instrumentations: [getNodeAutoInstrumentations()],
   });
 
   sdk.start();
   const { trace } = require('@opentelemetry/api');
-  tracer = trace.getTracer('hermes-protocol-team', '5.0.0');
+  tracer = trace.getTracer(OTEL_SERVICE_NAME, '5.0.0');
   return tracer;
 }
 
@@ -53,7 +62,7 @@ export function getTracer() {
   if (tracer) return tracer;
   if (!isAvailable()) return null;
   const { trace } = require('@opentelemetry/api');
-  tracer = trace.getTracer('hermes-protocol-team', '5.0.0');
+  tracer = trace.getTracer(OTEL_SERVICE_NAME, '5.0.0');
   return tracer;
 }
 
