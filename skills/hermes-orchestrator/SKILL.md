@@ -169,6 +169,18 @@ version: 5.0.0
 7. **`FINAL_GATE`**: Передать результаты Человеку на утверждение. Только после явного одобрения статус `execution_status` = `COMPLETED_APPROVED`.
 8. **`AAR`**: После `FINAL_GATE` запустить фазу AAR и записать уроки в память. При `ESCALATED` или `STOPPED`, а также при незакрытом `REG_*` AAR не запускается.
 
+### 6.1. Шаги протокола v5.0.0 (Constitution §4–§6)
+
+Перед каждым этапу и при завершении проекта оркестратор выполняет следующие шаги:
+
+1. **Загрузить `jurisdiction_profile`** — через `scripts/lib/jurisdiction-loader.mjs` (`JurisdictionLoader.load(profileId)`). Профиль по умолчанию `RU_BANKING_2026`. Использовать `source_allowlist` для валидации источников исследований, `legal_stack_ref` для правовой экспертизы, `domain_contexts` для определения допустимых доменов. При отсутствии профиля — fallback на глобальный allow-list (совместимость v4.2).
+
+2. **Подписать артефакты** — перед записью в `memory/cases/{project_id}/`: валидировать артефакт по своей JSON-схеме, вычислить `content_hash` через `scripts/lib/signed-artifact.mjs` (`computeContentHash`), при флаге `require_signed_artifacts` в `policy-config.json` подписать закрытым ключом orchestratяра и обернуть в `signed_artifact` (схема `schemas/signed_artifact.schema.json`). Публичные ключи в `memory/keys/public/`.
+
+3. **Записать `execution_metrics`** — на каждом этапе фиксировать `stage_code`, `agent_id`, `duration_ms`, `status` в `stage_metrics`. При завершении проекта сформировать `execution_metrics.json` (схема `schemas/execution_metrics.schema.json`) рядом с `hermes_flight_log.json`. Поля: `project_id`, `started_at`, `finished_at`, `total_tokens`, `total_cost_usd`, `overall_quality_score`, `human_approval_count`, `schema_version`.
+
+4. **OpenTelemetry span** — при настроенном OpenTelemetry создавать span для каждого этапа конвейера через `implementations/telemetry/otel-spans.mjs` (`startPipelineSpan`/`endPipelineSpan`).
+
 Источник истины: `schemas/execution_plan.schema.json` → `definitions.MandatoryPipeline.const`.
 
 ## 7. Ведение бортового журнала и фиксация действий
