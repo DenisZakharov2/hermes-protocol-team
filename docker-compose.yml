@@ -1,0 +1,7 @@
+services:
+  hermes-validate:
+    build: .
+    volumes:
+      - .:/app
+      - /app/node_modules
+    command: ["node", "bin/hermes-validate.mjs", "--schema", "execution_plan"]

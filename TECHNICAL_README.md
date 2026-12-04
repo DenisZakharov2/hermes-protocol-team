@@ -283,7 +283,8 @@ npx check-schema-skill-sync --json
 ### Observability
 
 - Схема `schemas/execution_metrics.schema.json` — длительность этапов, токены, стоимость, итоговая оценка качества.
-- Справочная реализация OpenTelemetry spans в пакете аудитора (`implementations/telemetry/otel-spans.mjs`); требует `@opentelemetry/*`, не подключена по умолчанию, чтобы не ломать `npm ci` в CI.
+- Справочная реализация OpenTelemetry spans в `implementations/telemetry/otel-spans.mjs` (требует `@opentelemetry/*`, подключается явно — не ломает `npm ci` в CI).
+- Сборка и запуск в контейнере: `Dockerfile`, `docker-compose.yml`, `.devcontainer/devcontainer.json` (VS Code Dev Containers).
 
 ### Plugin Agents и Trusted Memory
 
