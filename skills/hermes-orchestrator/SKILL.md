@@ -20,6 +20,9 @@ version: 5.0.0
 6. Алгоритм работы и порядок взаимодействия агента-оркестратора hermes-orchestrator
 7. Ведение бортового журнала и фиксация действий
 8. Механизм самообучения и накопления опыта (Hermes Constitution Integration)
+9. Подпись артефактов и Provenance (Constitution v5, §4)
+10. Jurisdiction Profiles (Constitution v5, §5)
+11. Наблюдаемость и execution_metrics (Constitution v5, §6)
 
 ---
 
@@ -230,6 +233,77 @@ version: 5.0.0
 
 ---
 
+## 9. Подпись артефактов и Provenance (Constitution v5, §4)
+
+Оркестратор отвечает за целостность и неотрекаемость артефактов, записываемых в общую память.
+
+### 9.1. Правила подписи (Constitution §4.1–4.4)
+
+1. **Единственный подписывающий агент**: только `hermes-orchestrator` уполномочен создавать финальные подписанные версии артефактов для общей памяти. Воркеры возвращают обычные (неподписанные) артефакты.
+2. **Порядок действий перед записью в `memory/cases/{project_id}/`**:
+   - валидировать артефакт по своей JSON-схеме;
+   - вычислить `content_hash` через reference-модуль `scripts/lib/signed-artifact.mjs` (`computeContentHash`);
+   - при включённом флаге `require_signed_artifacts` в `policy-config.json` — подписать артефакт закрытым ключом оркестратора;
+   - обернуть артефакт в объект `signed_artifact` (схема `schemas/signed_artifact.schema.json`).
+3. **Верификация при чтении**: любой агент (или валидатор `hermes-validate`) при чтении артефакта должен проверять целостность `content_hash`. При несовпадении артефакт считается недоверенным (`trust_level: untrusted`).
+4. **Публичные ключи**: хранятся в `memory/keys/public/` (например, `agent-orchestrator-2026.pub`). Верификация подписи использует `crypto.verify` (Ed25519 / ECDSA-P256-SHA256).
+5. **Поля `signed_artifact`**: `artifact_type`, `artifact`, `producer_agent_id`, `produced_at`, `content_hash`, `signature`, `trust_level`, опционально `project_id`, `parent_hashes`, `schema_version`.
+
+### 9.2. Ссылки
+
+- Reference implementation: `scripts/lib/signed-artifact.mjs` (`computeContentHash`, `verifySignedArtifact`, `createSignedArtifact`, `generateEd25519KeyPair`).
+- Схема: `schemas/signed_artifact.schema.json`.
+- Публичный ключ оркестратора: `memory/keys/public/agent-orchestrator-2026.pub`.
+- Пример: `examples/signed_artifact.example.json`.
+
+---
+
+## 10. Jurisdiction Profiles (Constitution v5, §5)
+
+Оркестратор исполняет каждый проект в контексте активного `jurisdiction_profile`.
+
+### 10.1. Правила (Constitution §5.1–5.3)
+
+1. **Один профиль на проект**: каждый проект исполняется в контексте одного `jurisdiction_profile_id`.
+2. **Содержимое профиля** определяет:
+   - `source_allowlist` — список разрешённых доменов для исследований (источники Tier 1–3);
+   - ссылку на legal stack (`legal_stack_ref`);
+   - допустимые `domain_contexts` (например, `RETAIL_BANKING`, `INVESTMENT`, `PAYMENTS`);
+   - правила маскирования PII.
+3. **Fallback**: при отсутствии профиля используется глобальный allow-list (`schemas/common/source-allowlist.json`) — совместимость с v4.2.
+4. **Загрузка**: через reference-модуль `scripts/lib/jurisdiction-loader.mjs` (`JurisdictionLoader.load(profileId)`, `isHostAllowed(hostname)`). Профиль по умолчанию — `RU_BANKING_2026` (`memory/domain_knowledge/jurisdictions/RU_BANKING_2026.json`).
+5. **Флаги политики**: `require_signed_artifacts`, `allow_custom_pipelines`, `allow_parallel_stages` — задаются в `policy-config.json`.
+
+### 10.2. Ссылки
+
+- Reference implementation: `scripts/lib/jurisdiction-loader.mjs`.
+- Профиль по умолчанию: `memory/domain_knowledge/jurisdictions/RU_BANKING_2026.json`.
+- Глобальный allow-list: `schemas/common/source-allowlist.json`.
+- Схема: `schemas/jurisdiction_profile.schema.json`.
+
+---
+
+## 11. Наблюдаемость и execution_metrics (Constitution v5, §6)
+
+Оркестратор отвечает за сбор метрик выполнения проекта и фиксацию фактического пути исполнения.
+
+### 11.1. Правила (Constitution §6.1–6.2)
+
+1. **Формирование `execution_metrics.json`**: по завершении проекта (или по запросу) оркестратор формирует файл `execution_metrics.json` рядом с `hermes_flight_log.json` (схема `schemas/execution_metrics.schema.json`).
+2. **Обязательные поля**: `project_id`, `started_at`, `stage_metrics` (массив).
+3. **Поля этапа в `stage_metrics[]`**: `stage_code`, `agent_id`, `duration_ms`, `status` (`SUCCESS | FAILED | ESCALATED | SKIPPED | RETRY`), опционально `token_usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`, `cached_tokens`), `cost_usd`, `retry_count`, `error_code`.
+4. **Итоговые поля проекта**: `finished_at`, `total_tokens`, `total_cost_usd`, `overall_quality_score` (0–100), `human_approval_count`, `schema_version`.
+5. **Связь с `flight_log`**: поля `duration_ms`, `tokens_used`, `model` из `hermes_flight_log.json` (раздел 7.1) duplicates-feed в `execution_metrics` на уровне этапа.
+6. **OpenTelemetry spans**: при настроенном OpenTelemetry создавать span для каждого этапа конвейера.
+
+### 11.2. Ссылки
+
+- Схема: `schemas/execution_metrics.schema.json`.
+- Пример: `examples/execution_metrics.example.json`.
+- Генерация документации: `scripts/generate-docs.mjs` (регистрирует `execution_metrics` под владельцем `hermes-orchestrator`).
+
+---
+
 ## Защита от Prompt Injection и границы Tool-Use
 
 ### 1. Санитизация пользовательского ввода (`user_prompt`)
@@ -274,6 +348,7 @@ version: 5.0.0
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| 5.0.0 | 2026-12-04 | Добавлены разделы §9 подпись артефактов/Provenance (signed_artifact, content_hash, публичные ключи), §10 Jurisdiction Profiles (загрузка профиля, allow-list, флаги политики), §11 Наблюдаемость (execution_metrics, stage_metrics, OpenTelemetry spans) в соответствии с Constitution v5.0.0 |
 | Unreleased | 2026-11-20 | Self-Healing запускается по `passed = false`, включая CRITICAL finding при балле выше порога |
 | Unreleased | 2026-11-10 | Добавлен раздел «Learned Guardrails»; имя секции унифицировано для AAR |
 | 2.1.0 | 2026-10-18 | Синхронизация с релизом 2.1.0, обновлены контракты |
