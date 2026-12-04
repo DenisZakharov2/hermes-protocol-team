@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+/**
+ * otel-spans.mjs
+ * Reference implementation of OpenTelemetry spans for Hermes Protocol pipeline stages.
+ *
+ * Requires @opentelemetry/api and @opentelemetry/sdk-node (devDependencies).
+ * Not wired into CI by default — import explicitly when OpenTelemetry is configured.
+ *
+ * Usage:
+ *   import { startPipelineSpan, endPipelineSpan, getTracer } from './implementations/telemetry/otel-spans.mjs';
+ *   const tracer = getTracer();
+ *   const span = startPipelineSpan(tracer, 'RESEARCH', 'multi-source-researcher', { project_id: '...' });
+ *   // ... run stage ...
+ *   endPipelineSpan(span, 'SUCCESS');
+ */
+
+let tracer = null;
+let sdk = null;
+
+export function isAvailable() {
+  try {
+    require.resolve('@opentelemetry/api');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function initTracer(options = {}) {
+  if (!isAvailable()) {
+    console.warn('[otel-spans] @opentelemetry/api not installed — spans are no-op. Install devDependencies to enable.');
+    return null;
+  }
+
+  const { NodeSDK } = require('@opentelemetry/sdk-node');
+  const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
+  const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
+
+  sdk = new NodeSDK({
+    traceExporter: new OTLPTraceExporter({
+      url: options.otlpEndpoint || 'http://localhost:4318/v1/traces',
+    }),
+    instrumentations: [getNodeAutoInstrumentations()],
+  });
+
+  sdk.start();
+  const { trace } = require('@opentelemetry/api');
+  tracer = trace.getTracer('hermes-protocol-team', '5.0.0');
+  return tracer;
+}
+
+export function getTracer() {
+  if (tracer) return tracer;
+  if (!isAvailable()) return null;
+  const { trace } = require('@opentelemetry/api');
+  tracer = trace.getTracer('hermes-protocol-team', '5.0.0');
+  return tracer;
+}
+
+/**
+ * Start a span for a pipeline stage.
+ * @param {object} tracer - OpenTelemetry tracer (from getTracer() or initTracer())
+ * @param {string} stageCode - pipeline stage code (e.g. 'RESEARCH')
+ * @param {string} agentId - agent owning the stage (e.g. 'multi-source-researcher')
+ * @param {object} attributes - additional span attributes (project_id, etc.)
+ * @returns {object|null} span or no-op span if OTEL unavailable
+ */
+export function startPipelineSpan(tracer, stageCode, agentId, attributes = {}) {
+  if (!tracer || !isAvailable()) {
+    return { end: () => {}, setAttribute: () => {}, updateName: () => {} };
+  }
+  const span = tracer.startSpan(`hermes.stage.${stageCode}`, {
+    attributes: {
+      'hermes.stage_code': stageCode,
+      'hermes.agent_id': agentId,
+      ...attributes,
+    },
+  });
+  return span;
+}
+
+/**
+ * End a pipeline stage span.
+ * @param {object} span - span from startPipelineSpan()
+ * @param {string} status - 'SUCCESS' | 'FAILED' | 'ESCALATED' | 'SKIPPED' | 'RETRY'
+ * @param {object} attributes - additional attributes to set before ending
+ */
+export function endPipelineSpan(span, status = 'SUCCESS', attributes = {}) {
+  if (!span || span.end === undefined) return;
+  if (attributes) {
+    for (const [k, v] of Object.entries(attributes)) {
+      span.setAttribute(k, v);
+    }
+  }
+  span.setAttribute('hermes.stage_status', status);
+  span.end();
+}
+
+export function shutdown() {
+  if (sdk) {
+    return sdk.shutdown();
+  }
+  return Promise.resolve();
+}
