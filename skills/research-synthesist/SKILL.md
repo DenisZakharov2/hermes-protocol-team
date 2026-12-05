@@ -1,7 +1,7 @@
 ---
 name: research-synthesist
 description: "Ведущий аналитик-синтетик и специалист по подготовке отчетов, презентаций и дашбордов с поддержкой уточнения ожиданий заказчика"
-version: 5.1.0
+version: 5.2.1
 ---
 
 # Presentation & Reporting Specialist Worker skill (research-synthesist)
@@ -142,6 +142,7 @@ version: 5.1.0
 ## 5. Алгоритм работы и порядок взаимодействия с агентом-оркестратором hermes-orchestrator
 
 1. **Приём брифа**: Получить `brief_schema.json` от `hermes-orchestrator` после завершения этапов продуктовой стратегии, BRD и Legal Check-in.
+   Использовать только артефакты, содержащие актуальный `legal_contour` (version / as_of_date). При отсутствии или устаревании правового контура — запросить уточнение у оркестратора.
 2. **Проверка необходимости clarification**:
    - Если `require_clarification === true` или для `document_type ∈ {pitch_deck, executive_summary, board_presentation}` отсутствуют `narrative_angle` / `key_messages` → перейти к шагу 2.1.
    - Иначе → шаг 3.
@@ -195,9 +196,10 @@ version: 5.1.0
 
 ## Changelog
 
-| Версия | Дата | Изменения |
-|--------|------|-----------|
-| 5.1.0 | 2026-12-05 | Добавлен optional clarification flow, Industry Design Playbook, расширенные контракты brief/synthesist_output, action titles, quality criteria |
+|| Версия | Дата | Изменения ||
+||--------|------|-----------||
+|| 5.2.1 | 2026-12-05 | Мелкие правки согласованности: правовые перечни заменены на актуальный legal_contour; версия скилла приведена к 5.2.1 ||
+|| 5.1.0 | 2026-12-05 | Добавлен optional clarification flow, Industry Design Playbook, расширенные контракты brief/synthesist_output, action titles, quality criteria ||
 | Unreleased | 2026-11-10 | Добавлен раздел «Learned Guardrails»; имя секции унифицировано для AAR |
 | 2.1.0 | 2026-10-18 | Синхронизация с релизом 2.1.0, обновлены контракты |
 | 2.0.0 | 2026-10-17 | Первая версия скилла в составе Hermes Protocol v2 |
