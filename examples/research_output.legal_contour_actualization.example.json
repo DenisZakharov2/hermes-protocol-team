@@ -1,0 +1,36 @@
+{
+  "task_id": "LEGAL_CONTOUR_ACTUALIZATION_2026_12_05",
+  "project_id": "SAV_DEP_2026_01",
+  "key_takeaways": [
+    "На 2026-12-05 действующие редакции 395-1-ФЗ (ст. 26), 152-ФЗ, 38-ФЗ и правил раскрытия МГС не содержат изменений, влияющих на структуру карточки вклада.",
+    "Актуальные акты ЦБ РФ по вкладам проверены по cbr.ru и КонсультантПлюс."
+  ],
+  "quantifiable_metrics": [],
+  "conflicts_and_limitations": [],
+  "sources": [
+    {
+      "source_id": "SRC_CONSULTANT_395",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_5842/",
+      "tier_level": "TIER_1",
+      "reliability_score": 0.98,
+      "illustrative": false,
+      "title": "395-1-ФЗ «О банках и банковской деятельности» (действующая редакция)"
+    },
+    {
+      "source_id": "SRC_CBR_MGS",
+      "url": "https://www.cbr.ru/...",
+      "tier_level": "TIER_1",
+      "reliability_score": 0.97,
+      "illustrative": false,
+      "title": "Правила раскрытия минимальной гарантированной ставки"
+    }
+  ],
+  "data_origin": "untrusted",
+  "legal_contour_snapshot_ref": "cases/SAV_DEP_2026_01/legal_contour_snapshot.json",
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T04:45:00Z",
+    "primary_sources": ["consultant.ru", "garant.ru", "cbr.ru", "pravo.gov.ru"]
+  }
+}

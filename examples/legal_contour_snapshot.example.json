@@ -1,0 +1,35 @@
+{
+  "project_id": "SAV_DEP_2026_01",
+  "generated_at": "2026-12-05T04:45:00Z",
+  "legal_contour_version": "RU_BANKING_2026-12-05",
+  "as_of_date": "2026-12-05",
+  "regulations": [
+    {
+      "regulation_id": "395-1-FZ",
+      "title": "О банках и банковской деятельности",
+      "article": "ст. 26",
+      "status": "IN_FORCE",
+      "effective_from": "1990-12-02",
+      "last_amended": "2025-11-15",
+      "source_url": "https://consultant.ru/document/cons_doc_LAW_...",
+      "content_hash": "a1b2c3d4e5f6"
+    },
+    {
+      "regulation_id": "152-FZ",
+      "title": "О персональных данных",
+      "status": "IN_FORCE",
+      "effective_from": "2006-07-27",
+      "source_url": "https://garant.ru/...",
+      "content_hash": "f6e5d4c3b2a1"
+    }
+  ],
+  "cbr_acts": [
+    {
+      "act_id": "IN-018-59/4",
+      "title": "Информационное письмо ЦБ РФ",
+      "status": "IN_FORCE",
+      "source_url": "https://cbr.ru/..."
+    }
+  ],
+  "notes": "Полный снимок актуального правового контура на дату проверки. Используется как источник истины для всех агентов проекта."
+}

@@ -1,0 +1,30 @@
+{
+  "project_id": "SAV_DEP_2026_01",
+  "legal_status": "APPROVED_WITH_RESERVATIONS",
+  "overall_risk_score": "MEDIUM",
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T04:45:00Z",
+    "primary_sources": ["consultant.ru", "garant.ru", "kodeks.ru", "cbr.ru", "pravo.gov.ru"],
+    "snapshot_ref": "cases/SAV_DEP_2026_01/legal_contour_snapshot.json",
+    "notes": "Проверены действующие редакции 395-1-ФЗ, 152-ФЗ, 38-ФЗ, 353-ФЗ и актуальные акты ЦБ РФ по вкладам. Изменений по МГС с предыдущей проверки не выявлено."
+  },
+  "compliance_audit": [
+    {
+      "regulation": "38-ФЗ «О рекламе»",
+      "article": "ст. 5 (действующая редакция на 2026-12-05)",
+      "status": "WARNING",
+      "risk_level": "MEDIUM",
+      "issue": "В макете карточки вклада приветственная ставка и МГС отображаются шрифтом разного размера.",
+      "judicial_precedent": null,
+      "required_mitigation": "Выровнять размер шрифта приветственной ставки и МГС.",
+      "mitigation_status": "DONE",
+      "source_url": "https://consultant.ru/...",
+      "effective_date": "2026-01-01"
+    }
+  ],
+  "contract_disclaimers_required": [
+    "Согласие на обработку ПДн по 152-ФЗ отдельным чекбоксом (действующая редакция)."
+  ]
+}
