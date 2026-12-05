@@ -47,6 +47,8 @@ const AGENT_BY_SCHEMA = {
   legal_compliance_report: 'legal-compliance-counsel',
   brief_schema: 'research-synthesist',
   synthesist_output: 'research-synthesist',
+  clarification_questions: 'research-synthesist',
+  clarification_answers: 'research-synthesist',
   eval_request: 'quality-evaluator',
   evaluation_report: 'quality-evaluator',
   agent_tuning_log: 'все агенты',

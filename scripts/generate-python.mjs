@@ -198,6 +198,7 @@ function generatePythonModels() {
     'ba_input_contract', 'business_requirements',
     'regulatory_checklist', 'legal_review_request', 'legal_compliance_report',
     'brief_schema', 'synthesist_output',
+    'clarification_questions', 'clarification_answers',
     'eval_request', 'evaluation_report',
     'agent_tuning_log', 'flight_log'
   ];
@@ -277,7 +278,7 @@ Hermes Protocol Python Models
 
 Auto-generated Python models (Pydantic v2) from Hermes Protocol JSON schemas.
 
-Contains all 21 contract schemas + 25 common definitions for:
+Contains all 23 contract schemas + 25 common definitions for:
 - Project execution & orchestration
 - Multi-source research
 - Product strategy & financial modeling
@@ -286,14 +287,14 @@ Contains all 21 contract schemas + 25 common definitions for:
 - Document synthesis & rendering
 - Quality evaluation & audit
 
-Version: 4.2.0
+Version: 5.1.0
 Source: https://github.com/DenisZakharov2/hermes-protocol-team
 """
 
 # Re-export all models for convenient imports
 from .models import *
 
-__version__ = "4.2.0"
+__version__ = "5.1.0"
 __all__ = [
     # Common definitions (enums & base types)
     "AgentId",
@@ -379,7 +380,7 @@ HermesArtifact = Union[
   const pyprojectPath = path.join(REPO_ROOT, 'python', 'pyproject.toml');
   const pyprojectContent = `[project]
 name = "hermes-protocol"
-version = "4.2.0"
+version = "5.1.0"
 description = "Hermes Protocol Python Models - Auto-generated from JSON schemas"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -916,7 +917,7 @@ if __name__ == "__main__":
   console.log(`✅ Generated ${examplePath}`);
 
   console.log(`\n📊 Python Package Statistics:`);
-  console.log(`   Models: 21 contract schemas + 25 definitions`);
+  console.log(`   Models: 23 contract schemas + 25 definitions`);
   console.log(`   Files: models.py, __init__.py, pyproject.toml, README.md, examples/basic_usage.py`);
   console.log(`\n✅ Python models generation completed!`);
 }

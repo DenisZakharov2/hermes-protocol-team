@@ -1,0 +1,26 @@
+{
+  "task_id": "SYNTH_CLAR_2026_01",
+  "project_id": "SAV_DEP_2026_01",
+  "schema_version": "5.1.0",
+  "rounds": [
+    {
+      "round": 1,
+      "questions": [
+        {
+          "id": "Q1",
+          "text": "Основной акцент executive summary для совета — unit-экономика или compliance?",
+          "recommended_answer": "Unit-экономика (+18% NIM) с отдельным слайдом топ-3 рисков",
+          "rationale": "Для банковских советов количественный эффект обычно приоритетнее",
+          "depends_on": []
+        },
+        {
+          "id": "Q2",
+          "text": "Нужна ли risk heatmap на отдельном слайде?",
+          "recommended_answer": "Да, топ-5 рисков",
+          "rationale": "Стандартный приём в стратегических материалах",
+          "depends_on": []
+        }
+      ]
+    }
+  ]
+}

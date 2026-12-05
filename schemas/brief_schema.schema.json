@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/brief_schema.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/brief_schema.schema.json#v5.1.0",
   "title": "brief_schema.json",
-  "description": "Бриф на синтез и верстку: тип документа, формат, аудитория и брендинг.",
+  "description": "Бриф на синтез и верстку: тип документа, формат, аудитория, брендинг и уточнения ожиданий.",
   "type": "object",
   "required": [
     "task_id",
@@ -26,8 +26,12 @@
         "pitch_deck",
         "executive_summary",
         "analytical_memo",
-        "market_research_whitepaper"
-      ]
+        "market_research_whitepaper",
+        "board_presentation",
+        "compliance_dashboard",
+        "product_one_pager"
+      ],
+      "description": "Тип выходного документа для research-synthesist"
     },
     "output_format": {
       "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/OutputFormat"
@@ -38,8 +42,11 @@
         "executive",
         "investor",
         "technical",
-        "general_business"
-      ]
+        "general_business",
+        "board",
+        "regulator"
+      ],
+      "description": "Целевая аудитория документа"
     },
     "custom_branding": {
       "type": "object",
@@ -58,13 +65,98 @@
           "pattern": "^#[0-9A-Fa-f]{6}$"
         },
         "font_family": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
         }
       },
       "additionalProperties": false
     },
     "research_data": {
       "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ArtifactRef"
+    },
+    "narrative_angle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Ключевой тезис / so-what документа"
+    },
+    "key_messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "description": "3–5 ключевых сообщений, которые должны быть донесены"
+    },
+    "desired_length": {
+      "type": "object",
+      "properties": {
+        "slides": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      },
+      "additionalProperties": false,
+      "description": "Желаемая длина документа (одно из полей slides/pages/minutes, если задано)"
+    },
+    "visual_priorities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "kpi_cards",
+          "annotated_chart",
+          "risk_heatmap",
+          "waterfall",
+          "competitive_matrix",
+          "customer_journey",
+          "compliance_matrix"
+        ]
+      },
+      "description": "Приоритетные типы визуализаций"
+    },
+    "industry_context": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Например: retail_banking, payments, investment"
+    },
+    "tone_nuance": {
+      "type": "string",
+      "enum": [
+        "conservative_authoritative",
+        "innovative_confident",
+        "cautious_compliance"
+      ],
+      "description": "Оттенок тона документа"
+    },
+    "require_clarification": {
+      "type": "boolean",
+      "default": false,
+      "description": "Нужен ли этап уточнения ожиданий заказчика через оркестратор"
+    },
+    "clarification_answers": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ArtifactRef",
+      "description": "Ссылка на clarification_answers.json, если уточнение уже пройдено"
     },
     "schema_version": {
       "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"

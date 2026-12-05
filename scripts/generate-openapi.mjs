@@ -490,6 +490,7 @@ All endpoints require authentication via API Key or Bearer Token.
     'ba_input_contract', 'business_requirements',
     'regulatory_checklist', 'legal_review_request', 'legal_compliance_report',
     'brief_schema', 'synthesist_output',
+    'clarification_questions', 'clarification_answers',
     'eval_request', 'evaluation_report',
     'agent_tuning_log', 'flight_log'
   ];

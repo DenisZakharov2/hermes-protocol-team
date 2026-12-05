@@ -1,34 +1,43 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/synthesist_output.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/synthesist_output.schema.json#v5.1.0",
   "title": "synthesist_output.json",
-  "description": "Выходной контракт синтеза: разметка или код документа, диаграммы и сноски.",
+  "description": "Выходной контракт синтеза: разметка или код документа, диаграммы, сноски и метаданные.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "citations_index": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "deliverable_content": {
-      "type": "string"
-    },
-    "generated_diagrams": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "output_format": {
-      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/OutputFormat"
+    "task_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/TaskId",
+      "description": "Идентификатор задачи синтеза"
     },
     "project_id": {
-      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId"
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId",
+      "description": "Идентификатор проекта"
     },
-    "task_id": {
-      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/TaskId"
+    "output_format": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/OutputFormat",
+      "description": "Формат выходного документа"
+    },
+    "deliverable_content": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Основное содержимое артефакта (Marp/Typst/Markdown/PPTX-скрипт и т.п.)"
+    },
+    "generated_diagrams": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Сгенерированный код диаграмм (Mermaid, graphviz и т.п.)"
+    },
+    "citations_index": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Сноски и источники для цифр и тезисов"
     },
     "visualization_specs": {
       "type": "array",
@@ -45,7 +54,8 @@
             "description": "Тип визуализации (bar, line, table и т. п.)"
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "Заголовок визуализации"
           },
           "source": {
             "type": "string",
@@ -53,10 +63,42 @@
           }
         },
         "additionalProperties": false
-      }
+      },
+      "description": "Спецификации визуализаций для вставки в документ"
+    },
+    "applied_key_messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Ключевые сообщения из брифа, применённые в артефакте"
+    },
+    "narrative_framework_used": {
+      "type": "string",
+      "enum": [
+        "6-act",
+        "pyramid",
+        "hybrid"
+      ],
+      "description": "Использованный фреймворк повествования"
+    },
+    "clarification_was_used": {
+      "type": "boolean",
+      "description": "Были ли использованы ответы заказчика на уточняющие вопросы"
+    },
+    "clarification_rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "Количество раундов уточнения ожиданий заказчика"
     },
     "schema_version": {
-      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion",
+      "description": "Версия схемы артефакта"
     }
   },
   "required": [
