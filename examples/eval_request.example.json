@@ -55,5 +55,6 @@
       "ref": "cases/SAV_DEP_2026_01/artifacts/regulatory_checklist.json"
     }
   ],
-  "quality_threshold": 85
+  "quality_threshold": 85,
+  "schema_version": "5.2.0"
 }

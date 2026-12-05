@@ -5,8 +5,16 @@
   "research_objective": "Сформировать актуальный правовой контур проекта: действующие редакции законов и актов регулятора с датами вступления в силу, источниками и статусом.",
   "target_audience": "legal-compliance-counsel",
   "depth_level": "deep",
-  "required_entities": ["regulation", "effective_date", "source_url", "status"],
-  "out_of_scope": ["судебная практика по конкретным делам", "комментарии экспертов без ссылки на норму"],
+  "required_entities": [
+    "regulation",
+    "effective_date",
+    "source_url",
+    "status"
+  ],
+  "out_of_scope": [
+    "судебная практика по конкретным делам",
+    "комментарии экспертов без ссылки на норму"
+  ],
   "legal_contour_request": true,
   "jurisdiction_profile_id": "RU_BANKING_2026",
   "priority_sources": [
@@ -16,5 +24,6 @@
     "cbr.ru",
     "pravo.gov.ru",
     "vsrf.ru"
-  ]
+  ],
+  "schema_version": "5.2.0"
 }

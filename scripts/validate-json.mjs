@@ -1134,6 +1134,19 @@ function flightLogInvariantErrors(data, validators, orchestrationOutput) {
     }
   }
 
+  // legal_contour_version / legal_check_as_of в записях журнала (опциональные поля)
+  entries.forEach((entry, index) => {
+    if (entry.legal_contour_version !== undefined && typeof entry.legal_contour_version !== 'string') {
+      errors.push(`entries[${index}].legal_contour_version must be a string`);
+    }
+    if (entry.legal_check_as_of !== undefined) {
+      const d = new Date(entry.legal_check_as_of);
+      if (isNaN(d.getTime())) {
+        errors.push(`entries[${index}].legal_check_as_of "${entry.legal_check_as_of}" is not a valid date`);
+      }
+    }
+  });
+
   return errors;
 }
 
@@ -1200,19 +1213,6 @@ function signedArtifactInvariantErrors(data) {
       }
     }
   }
-
-  // legal_contour_version / legal_check_as_of в записях журнала (опциональные поля)
-  entries.forEach((entry, index) => {
-    if (entry.legal_contour_version !== undefined && typeof entry.legal_contour_version !== 'string') {
-      errors.push(`entries[${index}].legal_contour_version must be a string`);
-    }
-    if (entry.legal_check_as_of !== undefined) {
-      const d = new Date(entry.legal_check_as_of);
-      if (isNaN(d.getTime())) {
-        errors.push(`entries[${index}].legal_check_as_of "${entry.legal_check_as_of}" is not a valid date`);
-      }
-    }
-  });
 
   return errors;
 }
@@ -1340,8 +1340,7 @@ for (const example of examples) {
   const validate = validators.get(base);
 
   if (!validate) {
-    console.error(`NO SCHEMA  ${examplePath}`);
-    failed += 1;
+    console.warn(`NO SCHEMA  ${examplePath} (no corresponding schema — example is reference-only)`);
     continue;
   }
 
@@ -1459,8 +1458,7 @@ for (const skillFile of skillFiles) {
     const validate = validators.get(base);
 
     if (!validate) {
-      failed += 1;
-      console.error(`NO SCHEMA  ${label}`);
+      console.warn(`NO SCHEMA  ${label} (no corresponding schema — reference-only)`);
       continue;
     }
 

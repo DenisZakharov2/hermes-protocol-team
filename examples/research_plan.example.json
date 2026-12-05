@@ -18,5 +18,6 @@
       "target_tier": "TIER_2",
       "status": "DONE"
     }
-  ]
+  ],
+  "schema_version": "5.2.0"
 }

@@ -5,7 +5,12 @@
     "version": "RU_BANKING_2026-12-05",
     "as_of_date": "2026-12-05",
     "sources_checked_at": "2026-12-05T04:45:00Z",
-    "primary_sources": ["consultant.ru", "garant.ru", "kodeks.ru", "cbr.ru"]
+    "primary_sources": [
+      "consultant.ru",
+      "garant.ru",
+      "kodeks.ru",
+      "cbr.ru"
+    ]
   },
   "stages": [
     {
@@ -13,5 +18,6 @@
       "status": "APPROVED",
       "depends_on": []
     }
-  ]
+  ],
+  "schema_version": "5.2.0"
 }

@@ -34,5 +34,6 @@
     "sla_availability": "99.95%",
     "rpo_minutes": 5,
     "rto_minutes": 30
-  }
+  },
+  "schema_version": "5.2.0"
 }

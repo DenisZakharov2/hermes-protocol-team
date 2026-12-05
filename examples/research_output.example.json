@@ -43,5 +43,6 @@
       "reliability_score": 0.8,
       "illustrative": true
     }
-  ]
+  ],
+  "schema_version": "5.2.0"
 }

@@ -38,5 +38,6 @@
     "confidence_percent": 65,
     "effort": 1000,
     "score": 84.5
-  }
+  },
+  "schema_version": "5.2.0"
 }

@@ -227,5 +227,17 @@
     "approved_by_human": true,
     "approved_at": "2026-10-17T10:00:00Z",
     "comments": "План утвержден на Stage-Gate 1 (PLAN_APPROVAL)"
+  },
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T10:00:00Z",
+    "primary_sources": [
+      "consultant.ru",
+      "garant.ru",
+      "cbr.ru"
+    ],
+    "snapshot_ref": "domain_knowledge/regulatory/ru_banking.md",
+    "notes": "Актуализировано 05.12.2026"
   }
 }

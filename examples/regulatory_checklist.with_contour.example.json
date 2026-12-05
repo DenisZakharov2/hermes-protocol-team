@@ -14,5 +14,6 @@
       "source_url": "https://consultant.ru/...",
       "effective_date": "2026-01-01"
     }
-  ]
+  ],
+  "schema_version": "5.2.0"
 }

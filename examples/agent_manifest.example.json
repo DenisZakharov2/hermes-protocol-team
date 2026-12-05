@@ -5,15 +5,27 @@
   "description": "Пример внешнего плагина-агента для оценки кредитных рисков.",
   "version": "1.0.0",
   "skill_path": "skills/custom-risk-analyst/SKILL.md",
-  "input_schemas": ["research_output", "product_strategy"],
-  "output_schemas": ["risk_assessment"],
-  "allowed_stages": ["RISK_ASSESSMENT"],
-  "required_permissions": ["memory_read", "memory_write"],
-  "jurisdiction_profiles": ["RU_BANKING_2026"],
+  "input_schemas": [
+    "research_output",
+    "product_strategy"
+  ],
+  "output_schemas": [
+    "risk_assessment"
+  ],
+  "allowed_stages": [
+    "RISK_ASSESSMENT"
+  ],
+  "required_permissions": [
+    "memory_read",
+    "memory_write"
+  ],
+  "jurisdiction_profiles": [
+    "RU_BANKING_2026"
+  ],
   "max_tokens_per_call": 8000,
   "timeout_seconds": 180,
   "author": "Hermes Protocol team",
   "license": "MIT",
   "homepage": "https://github.com/DenisZakharov2/hermes-protocol-team",
-  "schema_version": "5.0.0"
+  "schema_version": "5.2.0"
 }

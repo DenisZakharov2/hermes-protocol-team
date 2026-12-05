@@ -10,5 +10,6 @@
   "it_landscape": {
     "ref": "it_landscape.json"
   },
-  "output_format": "HYBRID"
+  "output_format": "HYBRID",
+  "schema_version": "5.2.0"
 }

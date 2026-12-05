@@ -1,7 +1,7 @@
 {
   "task_id": "SYNTH_2026_01",
   "project_id": "SAV_DEP_2026_01",
-  "schema_version": "5.1.0",
+  "schema_version": "5.2.0",
   "output_format": "markdown_marp",
   "deliverable_content": "---\nmarp: true\ntheme: gaia\n---\n\n# Сберегательный вклад до востребования увеличивает NIM на 18%\n\n## Ключевые показатели\n\n- Ставка: 11,2% годовых¹\n- Ожидаемый прирост маржи: +18%²\n- Риск ликвидности: низкий³\n\n¹ ЦБ РФ, обзор ставок, 2026\n² Внутренняя модель product-manager\n³ Risk assessment legal-compliance-counsel\n",
   "generated_diagrams": [

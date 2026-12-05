@@ -8,11 +8,18 @@
   },
   "product_concept": {
     "value_proposition": "Вклад с приветственной ставкой",
-    "target_segments": ["Retail"],
-    "tariff_structure": { "base_rate_percent": 10, "welcome_rate_percent": 14, "mgs_percent": 10 }
+    "target_segments": [
+      "Retail"
+    ],
+    "tariff_structure": {
+      "base_rate_percent": 10,
+      "welcome_rate_percent": 14,
+      "mgs_percent": 10
+    }
   },
   "regulatory_guardrails": {
     "cbr_mgs_compliance": "PASSED",
     "notes": "Проверено по актуальной редакции правил раскрытия МГС на 2026-12-05"
-  }
+  },
+  "schema_version": "5.2.0"
 }

@@ -38,5 +38,5 @@
   },
   "trust_level": "agent-produced",
   "parent_hashes": [],
-  "schema_version": "5.0.0"
+  "schema_version": "5.2.0"
 }
