@@ -94,7 +94,15 @@ version: 5.1.0
   "contract_disclaimers_required": [
     "Согласие на обработку ПДн по 152-ФЗ отдельным чекбоксом.",
     "Дисклеймер о возможности изменения ставки по вкладу до востребования."
-  ]
+  ],
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T10:00:00Z",
+    "primary_sources": ["consultant.ru", "garant.ru", "cbr.ru"],
+    "snapshot_ref": "domain_knowledge/regulatory/ru_banking.md",
+    "notes": "Актуализировано 05.12.2026 по первичным источникам ЦБ РФ и КонсультантПлюс"
+  }
 }
 ```
 

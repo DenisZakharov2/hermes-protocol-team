@@ -1,26 +1,41 @@
 {
   "project_id": "SAV_DEP_2026_01",
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T10:00:00Z",
+    "primary_sources": ["consultant.ru", "garant.ru", "cbr.ru"],
+    "snapshot_ref": "domain_knowledge/regulatory/ru_banking.md",
+    "notes": "Актуализировано 05.12.2026 по первичным источникам ЦБ РФ и КонсультантПлюс"
+  },
   "checklist_items": [
     {
       "regulation": "152-ФЗ",
       "description": "Согласие на обработку персональных данных отдельным чекбоксом",
       "applicable": true,
       "verification_method": "Проверка формы открытия вклада в ДБО",
-      "notes": "Согласие не предустановлено"
+      "notes": "Согласие не предустановлено",
+      "source_url": "https://pravo.gov.ru",
+      "effective_date": "2026-12-05"
     },
     {
       "regulation": "38-ФЗ",
       "description": "Равнозначное раскрытие приветственной ставки и МГС в рекламных материалах",
       "applicable": true,
       "verification_method": "Скриншот карточки продукта и замер размера шрифта",
-      "notes": "Приветственная ставка 14 % и МГС 10 %; шрифт одинакового размера"
+      "notes": "Приветственная ставка 14 % и МГС 10 %; шрифт одинакового размера",
+      "source_url": "https://pravo.gov.ru",
+      "effective_date": "2026-12-05"
     },
     {
       "regulation": "395-1-ФЗ",
       "description": "Соблюдение банковской тайны при обработке данных вкладчика",
       "applicable": true,
       "verification_method": "Проверка доступа к данным в АБС и ДБО",
-      "notes": "Доступ ограничен ролью оператора вклада"
+      "notes": "Доступ ограничен ролью оператора вклада",
+      "source_url": "https://cbr.ru",
+      "effective_date": "2026-12-05"
     }
-  ]
+  ],
+  "schema_version": "5.2.0"
 }
