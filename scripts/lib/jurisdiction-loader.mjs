@@ -37,6 +37,7 @@ export class JurisdictionLoader {
       const raw = fs.readFileSync(profilePath, 'utf8');
       const profile = JSON.parse(raw);
       this.validateProfile(profile);
+      this.validateLegalStackRef(profile);
       this.cache.set(profileId, profile);
       return profile;
     } catch (err) {
@@ -73,6 +74,22 @@ export class JurisdictionLoader {
   validateProfile(profile) {
     if (!profile.profile_id || !Array.isArray(profile.source_allowlist)) {
       throw new Error('Invalid jurisdiction profile: missing profile_id or source_allowlist');
+    }
+  }
+
+  /**
+   * Проверяет存在 файла, указанного в legal_stack_ref профиля.
+   * Если файла нет — выводит warning (не блокирует загрузку, т.к. есть fallback).
+   * @param {object} profile
+   */
+  validateLegalStackRef(profile) {
+    if (!profile.legal_stack_ref) return;
+    const stackPath = path.resolve(process.cwd(), profile.legal_stack_ref);
+    if (!fs.existsSync(stackPath)) {
+      console.warn(
+        `[jurisdiction-loader] legal_stack_ref "${profile.legal_stack_ref}" not found at ${stackPath} ` +
+          `for profile "${profile.profile_id}". Legal contour actualisation may fail at runtime.`
+      );
     }
   }
 
