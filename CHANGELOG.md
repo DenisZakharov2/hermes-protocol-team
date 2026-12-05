@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.1](https://github.com/DenisZakharov2/hermes-protocol-team/compare/v5.1.0...v5.2.1) (2026-12-05)
+
+### Bug Fixes
+
+* аудит legal_contour — актуализация правового контура, версия 5.2.0 ([#42](https://github.com/DenisZakharov2/hermes-protocol-team/issues/42)) ([ddd1845](https://github.com/DenisZakharov2/hermes-protocol-team/commit/ddd1845332f7f3700985738cdf4b4eaed3c63a3b)), references [#v4](https://github.com/DenisZakharov2/hermes-protocol-team/issues/v4) [#v5](https://github.com/DenisZakharov2/hermes-protocol-team/issues/v5) [#v5](https://github.com/DenisZakharov2/hermes-protocol-team/issues/v5) [#v5](https://github.com/DenisZakharov2/hermes-protocol-team/issues/v5)
+* добавить проверку существования legal_stack_ref в JurisdictionLoader ([#43](https://github.com/DenisZakharov2/hermes-protocol-team/issues/43)) ([9882282](https://github.com/DenisZakharov2/hermes-protocol-team/commit/988228252563c07c7ee323669e56bd002a51d8bc))
+
 ## [5.1.0] - 2026-12-05
 
 ### Added
