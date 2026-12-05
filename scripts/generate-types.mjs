@@ -21,6 +21,8 @@ const ALL_SCHEMA_FILES = [
   'ba_input_contract.schema.json',
   'brief_schema.schema.json',
   'business_requirements.schema.json',
+  'clarification_answers.schema.json',
+  'clarification_questions.schema.json',
   'eval_request.schema.json',
   'evaluation_report.schema.json',
   'execution_plan.schema.json',

@@ -99,7 +99,7 @@ describe('cwd independence of repository scripts', () => {
     });
 
     expect(output).toMatch(/All \d+ examples are valid and covered by schemas\./);
-    expect(output).toContain('All 9 marked skill contract blocks are valid.');
+    expect(output).toContain('All 11 marked skill contract blocks are valid.');
     expect(fs.readdirSync(foreignDir)).toEqual([]);
   });
 

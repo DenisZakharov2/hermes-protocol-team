@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hermes-protocol.example/schemas/clarification_answers.schema.json#v5.1.0",
+  "title": "clarification_answers.json",
+  "description": "Ответы заказчика на уточняющие вопросы synthesist.",
+  "type": "object",
+  "required": [
+    "task_id",
+    "project_id",
+    "answers"
+  ],
+  "properties": {
+    "task_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/TaskId"
+    },
+    "project_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId"
+    },
+    "answers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "question_id",
+          "answer"
+        ],
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "Идентификатор вопроса из clarification_questions.json"
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Ответ заказчика"
+          },
+          "accepted_recommendation": {
+            "type": "boolean",
+            "description": "Принял ли заказчик рекомендуемый ответ"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Список ответов на уточняющие вопросы"
+    },
+    "schema_version": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion",
+      "description": "Версия схемы ответов на уточнения"
+    }
+  },
+  "additionalProperties": false
+}

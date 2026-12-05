@@ -1,7 +1,7 @@
 ---
 name: hermes-orchestrator
 description: "Ведущий агент-оркестратор мультиагентной команды Hermes Protocol"
-version: 5.0.0
+version: 5.1.0
 ---
 
 # Hermes Orchestrator Agent skill (hermes-orchestrator)
@@ -67,6 +67,16 @@ version: 5.0.0
 | 10 | `FINAL_GATE` | `hermes-orchestrator` | Да | QUALITY_AUDIT |
 | 11 | `AAR` | `hermes-orchestrator` | Нет | FINAL_GATE |
 <!-- END GENERATED: pipeline-stages-skill -->
+
+## 3.2. Optional hand-off stages (v5.1.0+)
+
+Допускается опциональный hand-off `SYNTHESIS_CLARIFICATION` внутри этапа `SYNTHESIS`:
+
+- Запускается перед `SYNTHESIS`, если в брифе `require_clarification: true` или для executive-документов отсутствуют `narrative_angle` / `key_messages`.
+- Не входит в `MandatoryPipeline` и не изменяет список из 11 обязательных этапов.
+- Approval не требуется (лёгкий HITL через показ вопросов Человеку).
+- Оркестратор запрашивает у `research-synthesist` `clarification_questions.json`, показывает вопросы Человеку, принимает `clarification_answers.json` и передаёт их обратно synthesist.
+- Если человек не отвечает в рамках договорённого таймаута, этап `SYNTHESIS` запускается без уточнений (или эскалируется Человеку по решению заказчика).
 
 ### Pipeline Stages (Bilingual EN/RU)
 
@@ -158,6 +168,7 @@ version: 5.0.0
    - Передать полный пакет в `legal-compliance-counsel` на Legal Check-in `LEGAL_BRD`.
    - При рисках `CRITICAL`/`HIGH` — доработка владельцем и повторный `LEGAL_BRD` (не более 3 итераций).
 5. **`SYNTHESIS` → `LEGAL_SYNTHESIS`**:
+   - Перед запуском `SYNTHESIS` проверить `brief.require_clarification` или отсутствие `narrative_angle` / `key_messages` для executive-документов. При необходимости запустить hand-off `SYNTHESIS_CLARIFICATION` через `hermes-orchestrator` (вопросы → человек → ответы → synthesist) и только затем передать согласованный бриф в `research-synthesist`.
    - Передать согласованную стратегию, BRD и юридическое заключение в `research-synthesist` для верстки финальных материалов, презентаций и отчетов.
    - Передать выходные данные `research-synthesist` (презентации, слайды, отчеты с тарифами и дисклеймерами) в `legal-compliance-counsel` на повторную правовую проверку `LEGAL_SYNTHESIS` перед аудитом качества.
    - При обнаружении рисков категории `CRITICAL` или `HIGH` — доработка в `research-synthesist` (до 3 итераций), затем повторный `LEGAL_SYNTHESIS`.

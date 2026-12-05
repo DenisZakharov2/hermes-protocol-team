@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hermes-protocol.example/schemas/clarification_questions.schema.json#v5.1.0",
+  "title": "clarification_questions.json",
+  "description": "Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator).",
+  "type": "object",
+  "required": [
+    "task_id",
+    "project_id",
+    "rounds"
+  ],
+  "properties": {
+    "task_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/TaskId"
+    },
+    "project_id": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId"
+    },
+    "rounds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "round",
+          "questions"
+        ],
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "Номер раунда уточнений"
+          },
+          "questions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "text",
+                "recommended_answer",
+                "rationale"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "description": "Уникальный идентификатор вопроса в рамках пакета"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000,
+                  "description": "Текст уточняющего вопроса"
+                },
+                "recommended_answer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000,
+                  "description": "Рекомендуемый ответ заказчика"
+                },
+                "rationale": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000,
+                  "description": "Обоснование рекомендуемого ответа"
+                },
+                "depends_on": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "uniqueItems": true,
+                  "description": "Идентификаторы предыдущих вопросов, от которых зависит этот вопрос"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "schema_version": {
+      "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion",
+      "description": "Версия схемы уточняющих вопросов"
+    }
+  },
+  "additionalProperties": false
+}

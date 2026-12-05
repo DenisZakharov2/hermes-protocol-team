@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.1.0] - 2026-12-05
+
+### Added
+
+- Optional hand-off `SYNTHESIS_CLARIFICATION` для уточнения ожиданий заказчика перед синтезом презентаций и отчётов (через `hermes-orchestrator`, без изменения 11 этапов MandatoryPipeline).
+- Расширенный `brief_schema` (`narrative_angle`, `key_messages`, `visual_priorities`, `tone_nuance`, `require_clarification` и др.).
+- Новые схемы `clarification_questions` и `clarification_answers`.
+- Industry Design Playbook для banking/fintech (action titles, risk heatmaps, waterfall и т.д.).
+- Reference-файлы для `research-synthesist`.
+- Чек-лист качества для артефактов synthesist в `quality-evaluator`.
+- Богатые примеры, включая полноценный Marp executive summary.
+
+### Changed
+
+- Обновлён skill `research-synthesist` до версии 5.1.0.
+- Улучшены рекомендации по narrative (Pyramid Principle + 6-Act).
+
+### Security
+
+- Усилены требования к санитизации и цитированию в synthesist.
+
+Все изменения backward-compatible.
+
 ## [5.0.0] - 2026-11-28
 
 ### Added

@@ -14,7 +14,7 @@ const examplesDir = 'examples';
 const skillsDir = 'skills';
 
 // Current schema version (from package.json)
-const VERSION = '5.0.0';
+const VERSION = '5.1.0';
 
 const definitions = JSON.parse(
   fs.readFileSync(path.join(schemasDir, 'common', 'definitions.schema.json'), 'utf8')
@@ -43,6 +43,8 @@ const contractSchemaFiles = [
   'ba_input_contract.schema.json',
   'brief_schema.schema.json',
   'business_requirements.schema.json',
+  'clarification_answers.schema.json',
+  'clarification_questions.schema.json',
   'eval_request.schema.json',
   'evaluation_report.schema.json',
   'execution_plan.schema.json',
@@ -213,6 +215,8 @@ const ARTIFACT_SCHEMA_BY_TYPE = {
   product_strategy_json: 'product_strategy',
   legal_compliance_report: 'legal_compliance_report',
   synthesist_output: 'synthesist_output',
+  clarification_questions_json: 'clarification_questions',
+  clarification_answers_json: 'clarification_answers',
 };
 
 // Не-JSON артефакты (презентации, резюме, записки, whitepaper) не имеют JSON-схемы,

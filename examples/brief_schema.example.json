@@ -1,7 +1,8 @@
 {
   "task_id": "SYNTH_2026_01",
   "project_id": "SAV_DEP_2026_01",
-  "document_type": "pitch_deck",
+  "schema_version": "5.1.0",
+  "document_type": "executive_summary",
   "output_format": "markdown_marp",
   "target_audience": "executive",
   "custom_branding": {
@@ -9,7 +10,16 @@
     "accent_color": "#0D9488",
     "font_family": "Inter, sans-serif"
   },
-  "research_data": {
-    "ref": "research_output.json"
-  }
+  "research_data": { "ref": "research_output.json" },
+  "narrative_angle": "Новый сберегательный вклад до востребования позволяет увеличить чистую процентную маржу на 18% при контролируемых рисках ликвидности",
+  "key_messages": [
+    "Ставка 11,2% конкурентоспособна в TOP-10",
+    "Модель фондирования устойчива",
+    "Compliance-риски закрыты"
+  ],
+  "desired_length": { "slides": 10 },
+  "visual_priorities": ["kpi_cards", "waterfall", "risk_heatmap"],
+  "industry_context": "retail_banking",
+  "tone_nuance": "conservative_authoritative",
+  "require_clarification": false
 }

@@ -1,7 +1,7 @@
 ---
 name: quality-evaluator
 description: "Автономный агент-критик и контролёр качества артефактов"
-version: 5.0.0
+version: 5.1.0
 ---
 
 # Quality Evaluator & Critic Agent skill (quality-evaluator)
@@ -50,6 +50,19 @@ version: 5.0.0
 1. Самостоятельное исправление ошибок в текстах или коде артефактов (передается соответствующему воркеру).
 2. Самостоятельный запуск цикла Self-Healing и контроль лимита попыток (ведёт оркестратор).
 3. Выдача первоначального юридического заключения без учета данных от `legal-compliance-counsel`.
+
+### В. Дополнительный чек-лист для артефактов research-synthesist
+
+При `target_worker = research-synthesist` применяются дополнительные критерии из `skills/research-synthesist/references/quality-criteria.md`:
+
+- Наличие чёткого «so what» / ключевого вывода.
+- Для презентаций — Action Titles.
+- Key messages из брифа отражены в артефакте.
+- Визуальная плотность: не более одной основной визуализации и 4 буллитов на слайд, нет chartjunk.
+- Полнота цитирования: каждая цифра имеет сноску, источники соответствуют подписанным артефактам.
+- Соответствие `visual_priorities` и `key_messages` из брифа.
+
+Нарушения влияют на оси `structural_completeness` и `practical_executability` и оформляются точечными `actionable_fixes`.
 
 ## 4. Входные и выходные контракты
 
