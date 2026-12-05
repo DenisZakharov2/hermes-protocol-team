@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/signed_artifact.schema.json#v5.0.0",
+  "$id": "https://hermes-protocol.example/schemas/signed_artifact.schema.json#v5.2.0",
   "title": "signed_artifact",
-  "description": "Криптографически подписанная обёртка любого артефакта Hermes Protocol. Защищает от подмены в общей памяти (cases/). Новые поля опциональны — артефакты v4.2.0 продолжают валидироваться.",
+  "description": "Криптографически подписанная обёртка любого артефакта Hermes Protocol. Защищает от подмены в общей памяти (cases/). Новые поля опциональны — артефакты v5.2.0 продолжают валидироваться.",
   "type": "object",
   "required": [
     "artifact_type",

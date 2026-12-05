@@ -8,8 +8,12 @@
       "stage_code": "AAR",
       "name": "Post-Project AAR",
       "owner_agent": "hermes-orchestrator",
-      "inputs": ["orchestration_output.json"],
-      "outputs": ["project_aar.json"],
+      "inputs": [
+        "orchestration_output.json"
+      ],
+      "outputs": [
+        "project_aar.json"
+      ],
       "depends_on": [],
       "approval_required": false,
       "status": "COMPLETED"
@@ -20,5 +24,17 @@
     "approved_by_human": true,
     "approved_at": "2026-10-17T10:00:00Z",
     "comments": "Single stage plan"
+  },
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T10:00:00Z",
+    "primary_sources": [
+      "consultant.ru",
+      "garant.ru",
+      "cbr.ru"
+    ],
+    "snapshot_ref": "domain_knowledge/regulatory/ru_banking.md",
+    "notes": "Актуализировано 05.12.2026"
   }
 }

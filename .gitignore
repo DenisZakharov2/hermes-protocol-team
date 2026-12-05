@@ -46,6 +46,7 @@ Thumbs.db
 !/memory/README.md
 !/memory/keys/public/*.pub
 !/memory/domain_knowledge/jurisdictions/*.json
+!/memory/domain_knowledge/regulatory/*.md
 
 # CI / Misc
 .cline-home/

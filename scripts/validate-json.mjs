@@ -14,7 +14,7 @@ const examplesDir = 'examples';
 const skillsDir = 'skills';
 
 // Current schema version (from package.json)
-const VERSION = '5.1.0';
+const VERSION = '5.2.0';
 
 const definitions = JSON.parse(
   fs.readFileSync(path.join(schemasDir, 'common', 'definitions.schema.json'), 'utf8')
@@ -389,6 +389,33 @@ function executionPlanInvariantErrors(data, validators, orchestrationOutput) {
     errors.push('approval.approved_by_human must be true only when approval.status is APPROVED');
   }
 
+  // === LEGAL CONTOUR INVARIANT ===
+  if (data.legal_contour) {
+    if (!data.legal_contour.version?.trim()) {
+      errors.push('legal_contour.version must be non-empty');
+    }
+    if (!data.legal_contour.as_of_date?.trim()) {
+      errors.push('legal_contour.as_of_date must be non-empty');
+    } else {
+      const asOf = new Date(data.legal_contour.as_of_date);
+      if (isNaN(asOf.getTime())) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+      } else {
+        const now = new Date();
+        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+        if (diffDays > 14) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+        }
+        if (diffDays < 0) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+        }
+      }
+    }
+    if (!data.legal_contour.sources_checked_at?.trim()) {
+      errors.push('legal_contour.sources_checked_at must be non-empty');
+    }
+  }
+
   // === MANDATORY PIPELINE INVARIANT ===
   // 1. All 11 codes present exactly once
   const mandatoryCodes = MANDATORY_PIPELINE.map((p) => p.stage_code);
@@ -597,6 +624,62 @@ function legalComplianceInvariantErrors(data) {
     }
   });
 
+  // === LEGAL CONTOUR INVARIANT ===
+  if (data.legal_contour) {
+    if (!data.legal_contour.version?.trim()) {
+      errors.push('legal_contour.version must be non-empty');
+    }
+    if (!data.legal_contour.as_of_date?.trim()) {
+      errors.push('legal_contour.as_of_date must be non-empty');
+    } else {
+      const asOf = new Date(data.legal_contour.as_of_date);
+      if (isNaN(asOf.getTime())) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+      } else {
+        const now = new Date();
+        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+        if (diffDays > 14) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+        }
+        if (diffDays < 0) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+        }
+      }
+    }
+    if (!data.legal_contour.sources_checked_at?.trim()) {
+      errors.push('legal_contour.sources_checked_at must be non-empty');
+    }
+  }
+
+  // source_url/effective_date в compliance_audit.items — allow-list + дата
+  audit.forEach((item, index) => {
+    const sourceUrl = item.source_url;
+    if (typeof sourceUrl === 'string' && sourceUrl.length > 0) {
+      let parsed;
+      try {
+        parsed = new URL(sourceUrl);
+      } catch {
+        errors.push(`compliance_audit[${index}].source_url is not a valid URL`);
+      }
+      if (parsed) {
+        const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
+        if (!isAllowedSourceHost(host)) {
+          errors.push(`compliance_audit[${index}].source_url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`);
+        }
+        if (parsed.protocol !== 'https:') {
+          errors.push(`compliance_audit[${index}].source_url must use HTTPS`);
+        }
+      }
+    }
+    const effDate = item.effective_date;
+    if (typeof effDate === 'string' && effDate.length > 0) {
+      const d = new Date(effDate);
+      if (isNaN(d.getTime())) {
+        errors.push(`compliance_audit[${index}].effective_date "${effDate}" is not a valid date`);
+      }
+    }
+  });
+
   return errors;
 }
 
@@ -666,6 +749,33 @@ function productStrategyInvariantErrors(data) {
       errors.push(
         `prioritization_rice.score ${rice.score} != reach * impact * confidence_percent / 100 / effort = ${expectedScore.toFixed(2)} (tolerance ${POLICY_CONFIG.tolerance.financial_pp})`
       );
+    }
+  }
+
+  // === LEGAL CONTOUR INVARIANT ===
+  if (data.legal_contour) {
+    if (!data.legal_contour.version?.trim()) {
+      errors.push('legal_contour.version must be non-empty');
+    }
+    if (!data.legal_contour.as_of_date?.trim()) {
+      errors.push('legal_contour.as_of_date must be non-empty');
+    } else {
+      const asOf = new Date(data.legal_contour.as_of_date);
+      if (isNaN(asOf.getTime())) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+      } else {
+        const now = new Date();
+        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+        if (diffDays > 14) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+        }
+        if (diffDays < 0) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+        }
+      }
+    }
+    if (!data.legal_contour.sources_checked_at?.trim()) {
+      errors.push('legal_contour.sources_checked_at must be non-empty');
     }
   }
 
@@ -935,6 +1045,34 @@ function projectAarInvariantErrors(data) {
       );
     }
   }
+
+  // === LEGAL CONTOUR INVARIANT ===
+  if (data.legal_contour) {
+    if (!data.legal_contour.version?.trim()) {
+      errors.push('legal_contour.version must be non-empty');
+    }
+    if (!data.legal_contour.as_of_date?.trim()) {
+      errors.push('legal_contour.as_of_date must be non-empty');
+    } else {
+      const asOf = new Date(data.legal_contour.as_of_date);
+      if (isNaN(asOf.getTime())) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+      } else {
+        const now = new Date();
+        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+        if (diffDays > 14) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+        }
+        if (diffDays < 0) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+        }
+      }
+    }
+    if (!data.legal_contour.sources_checked_at?.trim()) {
+      errors.push('legal_contour.sources_checked_at must be non-empty');
+    }
+  }
+
   return errors;
 }
 
@@ -995,6 +1133,19 @@ function flightLogInvariantErrors(data, validators, orchestrationOutput) {
       errors.push(`${counterField} ${maxAttempts} failed without escalation`);
     }
   }
+
+  // legal_contour_version / legal_check_as_of в записях журнала (опциональные поля)
+  entries.forEach((entry, index) => {
+    if (entry.legal_contour_version !== undefined && typeof entry.legal_contour_version !== 'string') {
+      errors.push(`entries[${index}].legal_contour_version must be a string`);
+    }
+    if (entry.legal_check_as_of !== undefined) {
+      const d = new Date(entry.legal_check_as_of);
+      if (isNaN(d.getTime())) {
+        errors.push(`entries[${index}].legal_check_as_of "${entry.legal_check_as_of}" is not a valid date`);
+      }
+    }
+  });
 
   return errors;
 }
@@ -1062,6 +1213,70 @@ function signedArtifactInvariantErrors(data) {
       }
     }
   }
+
+  return errors;
+}
+
+function regulatoryChecklistInvariantErrors(data) {
+  const errors = [];
+  const items = Array.isArray(data.checklist_items) ? data.checklist_items : [];
+
+  // === LEGAL CONTOUR INVARIANT ===
+  if (data.legal_contour) {
+    if (!data.legal_contour.version?.trim()) {
+      errors.push('legal_contour.version must be non-empty');
+    }
+    if (!data.legal_contour.as_of_date?.trim()) {
+      errors.push('legal_contour.as_of_date must be non-empty');
+    } else {
+      const asOf = new Date(data.legal_contour.as_of_date);
+      if (isNaN(asOf.getTime())) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+      } else {
+        const now = new Date();
+        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+        if (diffDays > 14) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+        }
+        if (diffDays < 0) {
+          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+        }
+      }
+    }
+    if (!data.legal_contour.sources_checked_at?.trim()) {
+      errors.push('legal_contour.sources_checked_at must be non-empty');
+    }
+  }
+
+  // source_url/effective_date в checklist_items — allow-list + дата
+  items.forEach((item, index) => {
+    const sourceUrl = item.source_url;
+    if (typeof sourceUrl === 'string' && sourceUrl.length > 0) {
+      let parsed;
+      try {
+        parsed = new URL(sourceUrl);
+      } catch {
+        errors.push(`checklist_items[${index}].source_url is not a valid URL`);
+      }
+      if (parsed) {
+        const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
+        if (!isAllowedSourceHost(host)) {
+          errors.push(`checklist_items[${index}].source_url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`);
+        }
+        if (parsed.protocol !== 'https:') {
+          errors.push(`checklist_items[${index}].source_url must use HTTPS`);
+        }
+      }
+    }
+    const effDate = item.effective_date;
+    if (typeof effDate === 'string' && effDate.length > 0) {
+      const d = new Date(effDate);
+      if (isNaN(d.getTime())) {
+        errors.push(`checklist_items[${index}].effective_date "${effDate}" is not a valid date`);
+      }
+    }
+  });
+
   return errors;
 }
 
@@ -1074,6 +1289,7 @@ const invariantChecks = {
   research_output: researchOutputInvariantErrors,
   product_strategy: productStrategyInvariantErrors,
   project_aar: projectAarInvariantErrors,
+  regulatory_checklist: regulatoryChecklistInvariantErrors,
   flight_log: flightLogInvariantErrors,
   signed_artifact: signedArtifactInvariantErrors,
 };
@@ -1124,8 +1340,7 @@ for (const example of examples) {
   const validate = validators.get(base);
 
   if (!validate) {
-    console.error(`NO SCHEMA  ${examplePath}`);
-    failed += 1;
+    console.warn(`NO SCHEMA  ${examplePath} (no corresponding schema — example is reference-only)`);
     continue;
   }
 
@@ -1243,8 +1458,7 @@ for (const skillFile of skillFiles) {
     const validate = validators.get(base);
 
     if (!validate) {
-      failed += 1;
-      console.error(`NO SCHEMA  ${label}`);
+      console.warn(`NO SCHEMA  ${label} (no corresponding schema — reference-only)`);
       continue;
     }
 

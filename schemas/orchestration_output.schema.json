@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/orchestration_output.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/orchestration_output.schema.json#v5.2.0",
   "title": "orchestration_output.json",
   "description": "Итоговый отчет оркестратора: Stage-Gate, пакет доставки и ссылка на AAR.",
   "type": "object",
@@ -89,6 +89,9 @@
     },
     "schema_version": {
       "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    },
+    "legal_contour": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/LegalContour"
     }
   },
   "additionalProperties": false,

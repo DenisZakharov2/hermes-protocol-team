@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/execution_plan.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/execution_plan.schema.json#v5.2.0",
   "title": "execution_plan.json",
   "description": "План исполнения проекта: этапы DAG, ответственные агенты и Stage-Gate.",
   "type": "object",
@@ -132,7 +132,8 @@
     "plan_version",
     "created_at",
     "stages",
-    "approval"
+    "approval",
+    "legal_contour"
   ],
   "properties": {
     "project_id": {
@@ -253,6 +254,9 @@
     },
     "schema_version": {
       "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    },
+    "legal_contour": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/LegalContour"
     }
   },
   "additionalProperties": false

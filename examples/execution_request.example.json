@@ -10,5 +10,6 @@
       "LEGAL_REPORT"
     ],
     "quality_threshold": 85
-  }
+  },
+  "schema_version": "5.2.0"
 }

@@ -8,8 +8,12 @@
       "stage_code": "PLAN_APPROVAL",
       "name": "Plan Approval",
       "owner_agent": "hermes-orchestrator",
-      "inputs": ["execution_request.json"],
-      "outputs": ["execution_plan.json"],
+      "inputs": [
+        "execution_request.json"
+      ],
+      "outputs": [
+        "execution_plan.json"
+      ],
       "depends_on": [],
       "approval_required": true,
       "status": "COMPLETED"
@@ -19,9 +23,15 @@
       "stage_code": "RESEARCH",
       "name": "Market research",
       "owner_agent": "multi-source-researcher",
-      "inputs": ["research_task.json"],
-      "outputs": ["research_output.json"],
-      "depends_on": ["PLAN_APPROVAL"],
+      "inputs": [
+        "research_task.json"
+      ],
+      "outputs": [
+        "research_output.json"
+      ],
+      "depends_on": [
+        "PLAN_APPROVAL"
+      ],
       "approval_required": false,
       "status": "COMPLETED"
     }
@@ -31,5 +41,17 @@
     "approved_by_human": true,
     "approved_at": "2026-10-17T10:00:00Z",
     "comments": "Plan approved"
+  },
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T10:00:00Z",
+    "primary_sources": [
+      "consultant.ru",
+      "garant.ru",
+      "cbr.ru"
+    ],
+    "snapshot_ref": "domain_knowledge/regulatory/ru_banking.md",
+    "notes": "Актуализировано 05.12.2026"
   }
 }

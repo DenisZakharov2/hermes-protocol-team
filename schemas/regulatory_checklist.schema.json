@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/regulatory_checklist.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/regulatory_checklist.schema.json#v5.2.0",
   "title": "regulatory_checklist.json",
   "description": "Регуляторный чек-лист требований РФ и способов проверки.",
   "type": "object",
@@ -22,6 +22,16 @@
           "regulation": {
             "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/RegulationRef"
           },
+          "source_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Ссылка на первичную редакцию нормы"
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата вступления в силу использованной редакции"
+          },
           "verification_method": {
             "type": "string"
           }
@@ -39,12 +49,16 @@
     "project_id": {
       "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/ProjectId"
     },
+    "legal_contour": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/LegalContour"
+    },
     "schema_version": {
       "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
     }
   },
   "required": [
     "project_id",
-    "checklist_items"
+    "checklist_items",
+    "legal_contour"
   ]
 }

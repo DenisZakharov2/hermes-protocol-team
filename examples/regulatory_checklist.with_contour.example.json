@@ -1,0 +1,19 @@
+{
+  "project_id": "SAV_DEP_2026_01",
+  "legal_contour": {
+    "version": "RU_BANKING_2026-12-05",
+    "as_of_date": "2026-12-05",
+    "sources_checked_at": "2026-12-05T04:45:00Z"
+  },
+  "checklist_items": [
+    {
+      "regulation": "152-ФЗ",
+      "description": "Согласие на обработку персональных данных отдельным чекбоксом (действующая редакция)",
+      "applicable": true,
+      "verification_method": "Проверка формы открытия вклада в ДБО",
+      "source_url": "https://consultant.ru/...",
+      "effective_date": "2026-01-01"
+    }
+  ],
+  "schema_version": "5.2.0"
+}

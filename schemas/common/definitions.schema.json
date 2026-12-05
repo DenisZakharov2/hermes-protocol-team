@@ -9,7 +9,7 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "description": "Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)",
-      "examples": ["5.1.0"]
+      "examples": ["5.2.0"]
     },
     "ProjectId": {
       "type": "string",
@@ -126,7 +126,7 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "description": "Семантическая версия (MAJOR.MINOR.PATCH)",
       "examples": [
-        "4.2.0"
+        "5.2.0"
       ]
     },
     "Percentage": {
@@ -283,6 +283,42 @@
       },
       "additionalProperties": false,
       "description": "Ссылка на связанный артефакт"
+    },
+    "LegalContour": {
+      "type": "object",
+      "description": "Актуальный правовой контур проекта на момент выполнения.",
+      "required": ["version", "as_of_date", "sources_checked_at"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "Версия правового контура",
+          "examples": ["RU_BANKING_2026-12-05"]
+        },
+        "as_of_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Дата, на которую актуальны нормы."
+        },
+        "sources_checked_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Время последней проверки первичных источников."
+        },
+        "primary_sources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Основные источники, использованные при актуализации."
+        },
+        "snapshot_ref": {
+          "type": "string",
+          "description": "Относительный путь к полному снимку правового контура (опционально)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Краткое описание ключевых изменений относительно предыдущей версии."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "x-i18n": {

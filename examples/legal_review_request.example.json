@@ -7,5 +7,6 @@
     "ref": "business_requirements.json"
   },
   "target_audience": "Physical Persons (Retail)",
-  "jurisdiction": "Russian Federation"
+  "jurisdiction": "Russian Federation",
+  "schema_version": "5.2.0"
 }

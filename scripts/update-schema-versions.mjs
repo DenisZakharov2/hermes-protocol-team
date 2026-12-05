@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SCHEMAS_DIR = path.resolve('./schemas');
-const VERSION = '4.1.4';
+const VERSION = '5.2.0';
 const BASE_URI = 'https://hermes-protocol.example/schemas/';
 
 const CONTRACT_SCHEMAS = [

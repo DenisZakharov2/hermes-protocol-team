@@ -12,8 +12,15 @@
   ],
   "blocked_domains": [],
   "legal_stack_ref": "domain_knowledge/regulatory/ru_banking.md",
-  "domain_contexts": ["RETAIL_BANKING", "INVESTMENT", "PAYMENTS"],
-  "financial_model_templates": ["NII_NIM_COF", "RICE"],
+  "domain_contexts": [
+    "RETAIL_BANKING",
+    "INVESTMENT",
+    "PAYMENTS"
+  ],
+  "financial_model_templates": [
+    "NII_NIM_COF",
+    "RICE"
+  ],
   "required_quality_axes": [
     "accuracy_and_grounding",
     "security",
@@ -26,5 +33,5 @@
     "mask_phone": true,
     "mask_email": true
   },
-  "schema_version": "5.0.0"
+  "schema_version": "5.2.0"
 }

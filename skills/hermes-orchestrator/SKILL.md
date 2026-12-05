@@ -156,14 +156,22 @@ version: 5.1.0
 
 ## 6. Алгоритм работы и порядок взаимодействия агента-оркестратора hermes-orchestrator
 
-1. **`PLAN_APPROVAL`**: Принять запрос Человека, сформировать единый `execution_plan.json` со всеми этапами и зависимостями, запросить подтверждение Человека. После утверждения план не пересоздаётся: обновляются `status` этапов и `plan_version`.
+0. **Актуализация правового контура (обязательный предварительный шаг)**:
+   - Сразу после получения запроса Человека и до формирования `execution_plan.json` / утверждения на `PLAN_APPROVAL` оркестратор инициирует актуализацию правового окружения проекта.
+   - Формирует задачу для `multi-source-researcher` на сбор актуальных редакций нормативных актов, актов регуляторов и официальных разъяснений по тематике проекта из первичных правовых баз (КонсультантПлюс, Гарант, Кодекс) и официальных источников органов государственной власти / Банка России (по `source_allowlist` активного `jurisdiction_profile`).
+   - Передаёт результаты исследователя агенту `legal-compliance-counsel` для формирования/обновления актуального правового контура проекта (версионированный снимок норм с датами вступления в силу, источниками и хешами).
+   - Фиксирует версию правового контура (`legal_contour_version` / `as_of_date` / `sources_checked_at`) в `execution_plan.json`, `hermes_flight_log.json` и `execution_metrics`.
+   - Работа над проектом (включая планирование и последующие этапы) начинается только после успешного завершения актуализации. При невозможности получить актуальные данные из первичных источников — эскалация Человеку.
+   - Статические перечни в документации (`docs/legal-stack.md` и т.п.) используются исключительно как baseline/ориентир и не заменяют актуальную проверку.
+
+1. **`PLAN_APPROVAL`**: Принять запрос Человека, сформировать единый `execution_plan.json` со всеми этапами и зависимостями (с учётом уже актуализированного правового контура), запросить подтверждение Человека. После утверждения план не пересоздаётся: обновляются `status` этапов и `plan_version`.
 2. **`RESEARCH`**: Направить `research_task.json` в `multi-source-researcher`, получить `research_output.json`.
 3. **`PRODUCT_STRATEGY` → `LEGAL_CONCEPT`**:
-   - Передать данные исследования в `product-manager` для формирования `product_strategy.json`.
+   - Передать данные исследования и актуальный правовой контур в `product-manager` для формирования `product_strategy.json`.
    - Передать концепцию в `legal-compliance-counsel` на Legal Check-in `LEGAL_CONCEPT`.
    - При правовых рисках запустить доработку в `product-manager` (не более 3 итераций), затем повторить `LEGAL_CONCEPT`.
 4. **`BUSINESS_REQUIREMENTS` → `LEGAL_BRD`**:
-   - Убедиться, что `it_landscape.json` собран (производитель — `hermes-orchestrator`, на старте проекта до `BUSINESS_REQUIREMENTS`), а `regulatory_checklist.json` получен от `legal-compliance-counsel` на `LEGAL_CONCEPT`; обе ссылки включить в `ba_input_contract.json`.
+   - Убедиться, что `it_landscape.json` собран (производитель — `hermes-orchestrator`, на старте проекта до `BUSINESS_REQUIREMENTS`), а `regulatory_checklist.json` получен от `legal-compliance-counsel` на `LEGAL_CONCEPT` на основе актуального правового контура; обе ссылки включить в `ba_input_contract.json`.
    - Направить утвержденную стратегию в `business-analyst` для формирования `business_requirements.json`.
    - Передать полный пакет в `legal-compliance-counsel` на Legal Check-in `LEGAL_BRD`.
    - При рисках `CRITICAL`/`HIGH` — доработка владельцем и повторный `LEGAL_BRD` (не более 3 итераций).

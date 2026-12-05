@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/execution_metrics.schema.json#v5.0.0",
+  "$id": "https://hermes-protocol.example/schemas/execution_metrics.schema.json#v5.2.0",
   "title": "execution_metrics",
   "description": "Метрики выполнения проекта: длительность этапов, токены, стоимость, итоговая оценка качества. Пишется оркестратором рядом с flight_log.",
   "type": "object",

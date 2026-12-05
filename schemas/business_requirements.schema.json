@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/business_requirements.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/business_requirements.schema.json#v5.2.0",
   "title": "business_requirements.json",
   "description": "BRD, Gherkin-истории, NFR и матрица влияния на IT-ландшафт.",
   "type": "object",
@@ -144,6 +144,9 @@
     },
     "schema_version": {
       "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    },
+    "legal_contour": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/LegalContour"
     }
   },
   "additionalProperties": false

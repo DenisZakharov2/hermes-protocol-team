@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/flight_log.schema.json#v4.2.0",
+  "$id": "https://hermes-protocol.example/schemas/flight_log.schema.json#v5.2.0",
   "title": "flight_log.json",
   "description": "Универсальный бортовой журнал агента: фазы, передачи, Stage-Gate и ошибки.",
   "type": "object",
@@ -139,6 +139,15 @@
             "minimum": 0,
             "maximum": 3,
             "description": "Номер итерации Legal Check-in (0–3 в схеме). Для LEGAL_CHECKIN обязателен; инвариант требует монотонную последовательность 1→2→3 внутри phase."
+          },
+          "legal_contour_version": {
+            "type": "string",
+            "description": "Версия правового контура на момент записи события."
+          },
+          "legal_check_as_of": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата, на которую актуальны нормы при проверке."
           }
         },
         "allOf": [
