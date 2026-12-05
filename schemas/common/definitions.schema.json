@@ -9,7 +9,7 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "description": "Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)",
-      "examples": ["5.1.0"]
+      "examples": ["5.2.0"]
     },
     "ProjectId": {
       "type": "string",
@@ -126,7 +126,7 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "description": "Семантическая версия (MAJOR.MINOR.PATCH)",
       "examples": [
-        "4.2.0"
+        "5.2.0"
       ]
     },
     "Percentage": {

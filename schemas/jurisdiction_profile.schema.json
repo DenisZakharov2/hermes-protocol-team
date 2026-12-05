@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/jurisdiction_profile.schema.json#v5.0.0",
+  "$id": "https://hermes-protocol.example/schemas/jurisdiction_profile.schema.json#v5.2.0",
   "title": "jurisdiction_profile",
   "description": "Конфигурируемый профиль юрисдикции и домена. Заменяет хардкод allow-list и legal stack. Активный профиль определяется полем jurisdiction_profile_id в запросе/плане выполнения.",
   "type": "object",
