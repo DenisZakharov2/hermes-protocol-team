@@ -132,7 +132,8 @@
     "plan_version",
     "created_at",
     "stages",
-    "approval"
+    "approval",
+    "legal_contour"
   ],
   "properties": {
     "project_id": {
@@ -253,6 +254,9 @@
     },
     "schema_version": {
       "$ref": "https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion"
+    },
+    "legal_contour": {
+      "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/LegalContour"
     }
   },
   "additionalProperties": false
