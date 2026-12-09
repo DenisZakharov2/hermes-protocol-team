@@ -124,6 +124,7 @@ function runDatamodelCodeGenerator(inputFile, outputFile, options = {}) {
     '--use-schema-description',
     '--use-title-as-name',
     '--collapse-root-models',
+    '--disable-timestamp',
     '--target-python-version', '3.11',
     '--class-name', options.className || 'Model'
   ];
