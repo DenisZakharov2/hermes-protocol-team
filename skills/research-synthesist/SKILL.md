@@ -1,7 +1,7 @@
 ---
 name: research-synthesist
 description: "Ведущий аналитик-синтетик и специалист по подготовке отчетов, презентаций и дашбордов с поддержкой уточнения ожиданий заказчика"
-version: 5.2.1
+version: 5.3.0
 ---
 
 # Presentation & Reporting Specialist Worker skill (research-synthesist)
@@ -60,7 +60,7 @@ version: 5.2.1
 {
   "task_id": "SYNTH_2026_01",
   "project_id": "SAV_DEP_2026_01",
-  "schema_version": "5.2.0",
+  "schema_version": "5.3.0",
   "document_type": "executive_summary",
   "output_format": "markdown_marp",
   "target_audience": "executive",
@@ -86,7 +86,7 @@ version: 5.2.1
 {
   "task_id": "SYNTH_2026_01",
   "project_id": "SAV_DEP_2026_01",
-  "schema_version": "5.2.0",
+  "schema_version": "5.3.0",
   "output_format": "markdown_marp",
   "deliverable_content": "---\nmarp: true\ntheme: gaia\n---\n\n# Executive Summary\n...",
   "generated_diagrams": ["mermaid_graph_code"],
@@ -105,7 +105,7 @@ version: 5.2.1
 {
   "task_id": "SYNTH_CLAR_2026_01",
   "project_id": "SAV_DEP_2026_01",
-  "schema_version": "5.2.0",
+  "schema_version": "5.3.0",
   "rounds": [
     {
       "round": 1,
@@ -128,7 +128,7 @@ version: 5.2.1
 {
   "task_id": "SYNTH_CLAR_2026_01",
   "project_id": "SAV_DEP_2026_01",
-  "schema_version": "5.2.0",
+  "schema_version": "5.3.0",
   "answers": [
     {
       "question_id": "Q1",
