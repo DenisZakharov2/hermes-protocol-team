@@ -110,7 +110,7 @@
 - `implementations/telemetry/otel-spans.mjs` — OTLP-эндпоинт (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) и имя сервиса (`OTEL_SERVICE_NAME`) из переменных окружения
 - `scripts/simulate-pipeline.mjs` — OpenTelemetry-этап через `otel-spans.mjs` на каждом из 11 этапов конвейера (no-op без настроенного collectora)
 - `bin/hermes-validate.mjs` и `scripts/validate-json.mjs` — проверка подписи по флагу `require_signed_artifacts` из `schemas/common/policy-config.json` (Constitution v5, §4)
-- `sync-version.mjs` автоматически синхронизирует при релизе то, что раньше правилось руками: `package-lock.json` (root + `packages[""]`), константу `VERSION` валидатора, fragment-ы `$id` схем и поля `schema_version` в примерах/контрактах (конвенция `MAJOR.MINOR.0`; подписанные артефакты с `content_hash` пропускаются), а также версию Конституции в README
+- `sync-version.mjs` автоматически синхронизирует при релизе то, что раньше правилось руками: `package-lock.json` (root + `packages[""]`), константу `VERSION` валидатора, fragment-ы `$id` схем и поля `schema_version` в примерах/контрактах (конвенция `MAJOR.MINOR.0`; подписанные артефакты с `content_hash` пропускаются), версию Конституции в README и заголовки `**Версия:**` в `skills/*/references/*.md`
 
 ## [4.1.0] - 2026-11-25
 

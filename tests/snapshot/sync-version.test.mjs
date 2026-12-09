@@ -33,9 +33,10 @@ const FILES_TO_UPDATE = [
   'schemas/common/definitions.schema.json',
 ];
 
-// package-lock.json, validator VERSION const, schema $id fragments and
-// schema_version fields are synchronized by dedicated sections of the script
-// and logged separately; they are not included in the updated-files count below.
+// package-lock.json, validator VERSION const, schema $id fragments,
+// schema_version fields and skills/*/references/** headers are synchronized
+// by dedicated sections of the script and logged separately; they are not
+// included in the updated-files count below.
 // Patch bump (same minor): SECURITY.md not changed = 19 updated
 // Minor/major bump: SECURITY.md changed = 20 updated
 const PATCH_BUMP_UPDATED = FILES_TO_UPDATE.length; // 19
@@ -289,6 +290,8 @@ describe('sync-version.mjs snapshot tests', () => {
       expect(fragments.length).toBeGreaterThan(20);
       expect(fragments.every(f => f === '3.0.0')).toBe(true);
       expect(getExampleSchemaVersion(cwd)).toBe('3.0.0');
+      // Reference headers follow the full package version
+      expect(getFileContent(cwd, 'skills/research-synthesist/references/design-playbook.md')).toContain('**Версия:** 3.0.2');
     });
 
     it('should preserve package-lock.json structure', () => {
@@ -382,6 +385,8 @@ describe('sync-version.mjs snapshot tests', () => {
       expect(getExampleSchemaVersion(cwd)).toBe('3.1.0');
       // README Constitution line follows the full package version
       expect(getFileContent(cwd, 'README.md')).toContain('**v3.1.0**');
+      expect(getFileContent(cwd, 'skills/research-synthesist/references/design-playbook.md')).toContain('**Версия:** 3.1.0');
+      expect(getFileContent(cwd, 'skills/research-synthesist/references/clarification-protocol.md')).toContain('**Версия:** 3.1.0');
     });
 
     it('should update SECURITY.md table correctly for minor bump', () => {
@@ -463,6 +468,7 @@ describe('sync-version.mjs snapshot tests', () => {
       expect(fragments.length).toBeGreaterThan(20);
       expect(fragments.every(f => f === '5.0.0')).toBe(true);
       expect(getExampleSchemaVersion(cwd)).toBe('5.0.0');
+      expect(getFileContent(cwd, 'skills/research-synthesist/references/quality-criteria.md')).toContain('**Версия:** 5.0.0');
     });
 
     it('should update SECURITY.md table correctly for major bump', () => {
