@@ -7,9 +7,9 @@ describe('sanitizeDeliverable', () => {
     expect(r).toEqual({ sanitized: '# Отчёт\nСтавка 11,2%', wasSanitized: false, appliedRules: [] });
   });
 
-  it('script-тег вырезается', () => {
-    const r = sanitizeDeliverable('a<script>alert(1)</script>b');
-    expect(r.sanitized).toBe('ab');
+  it('script-тег вырезается (включая </script > с пробелом)', () => {
+    const r = sanitizeDeliverable('a<script>alert(1)</script>b<script>x</script >c');
+    expect(r.sanitized).toBe('abc');
     expect(r.appliedRules).toContain('script-tag');
   });
 

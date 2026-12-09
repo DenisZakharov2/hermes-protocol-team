@@ -8,7 +8,7 @@
  */
 
 const DANGEROUS_PATTERNS = [
-  { name: 'script-tag', re: /<script\b[^>]*>[\s\S]*?<\/script>/gi },
+  { name: 'script-tag', re: /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi },
   { name: 'event-handler', re: /\bon\w+\s*=\s*["'][^"']*["']/gi },
   { name: 'javascript-uri', re: /javascript\s*:/gi },
   { name: 'data-html', re: /data\s*:\s*text\/html/gi },
