@@ -383,8 +383,24 @@ const schemaVersion = `${minorVersion}.0`;
     }
   }
 
+  // Reference-заголовки skills/*/references/*.md следуют за версией пакета целиком
+  // (в отличие от schema-version group выше, которая живёт по MAJOR.MINOR.0).
+  for (const skill of fs.readdirSync(path.join(process.cwd(), 'skills'))) {
+    const refDir = path.join(process.cwd(), 'skills', skill, 'references');
+    if (!fs.existsSync(refDir)) continue;
+    for (const file of fs.readdirSync(refDir).filter(f => f.endsWith('.md'))) {
+      const filePath = path.join(refDir, file);
+      const content = fs.readFileSync(filePath, 'utf8');
+      const updated = content.replace(/(\*\*Версия:\*\* )\d+\.\d+\.\d+/, `$1${newVersion}`);
+      if (updated !== content) {
+        fs.writeFileSync(filePath, updated, 'utf8');
+        schemaGroupChanged++;
+      }
+    }
+  }
+
   if (schemaGroupChanged > 0) {
-    console.log(`✅ Schema version synchronized to ${schemaVersion} (${schemaGroupChanged} files: validator, $id fragments, schema_version fields)`);
+    console.log(`✅ Schema version synchronized to ${schemaVersion} (${schemaGroupChanged} files: validator, $id fragments, schema_version fields, reference headers)`);
   }
 }
 
