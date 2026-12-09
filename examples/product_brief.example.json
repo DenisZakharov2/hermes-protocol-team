@@ -10,5 +10,5 @@
   "market_data": {
     "ref": "research_output.json"
   },
-  "schema_version": "5.2.0"
+  "schema_version": "5.3.0"
 }

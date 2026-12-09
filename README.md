@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Validation](https://github.com/DenisZakharov2/hermes-protocol-team/actions/workflows/validate.yml/badge.svg)
 
-> **Статус:** версия 5.2.1 — действующая
+> **Статус:** версия 5.3.0 — действующая
 >
 > **Лицензия:** MIT
 >

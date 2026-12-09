@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.3.0] - 2026-12-09
+
+### Added
+
+- Структурированные слайды `slides` в `synthesist_output` (inline-схема: `action_title`, `primary_visual` с `alt_text`, `speaker_notes`, `content_blocks` с `citation_ids`) для форматов `structured_slides_json` и `python_pptx_script`.
+- Narrative frameworks `scqa` и `pitch_deck_classic` в `narrative_framework_used`, Design Playbook дополнен этими фреймворками, визуализациями funnel/cohort/tornado/regulatory timeline и требованиями accessibility.
+- Reference-модуль санитизации `scripts/sanitize-deliverable.mjs` для `deliverable_content` synthesist (включая исправление регэкспа script-тегов по CodeQL: энд-теги с пробелом и атрибутами) и юнит-тесты на него.
+- Чек-лист structured presentations в `quality-criteria.md` для `quality-evaluator`.
+
+### Changed
+
+- Версии всех скиллов команды, документации, `$id` схем, константы версии валидатора и `schema_version` в примерах приведены к 5.3.0.
+- Правки согласованности версии 5.2.1 и описание финансовых продуктов в README (PR #44, #45), оставшиеся после тега v5.2.1.
+
+### Fixed
+
+- Битые Markdown-таблицы (`||` → `|`) в changelog скиллов и `design-playbook.md`.
+
+### Dependencies
+
+- `markdownlint-cli2` 0.24.1 → 0.24.2, `vitest` 5.1.1 → 5.1.2 (PR #47).
+- `actions/setup-node` 7.1.0 → 7.2.0 (PR #46).
+
 ## [5.2.1](https://github.com/DenisZakharov2/hermes-protocol-team/compare/v5.1.0...v5.2.1) (2026-12-05)
 
 ### Bug Fixes
@@ -87,12 +110,6 @@
 - `implementations/telemetry/otel-spans.mjs` — OTLP-эндпоинт (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) и имя сервиса (`OTEL_SERVICE_NAME`) из переменных окружения
 - `scripts/simulate-pipeline.mjs` — OpenTelemetry-этап через `otel-spans.mjs` на каждом из 11 этапов конвейера (no-op без настроенного collectora)
 - `bin/hermes-validate.mjs` и `scripts/validate-json.mjs` — проверка подписи по флагу `require_signed_artifacts` из `schemas/common/policy-config.json` (Constitution v5, §4)
-- Структурированные слайды `slides` в `synthesist_output` (inline-схема, `action_title`, `primary_visual` с `alt_text`, `speaker_notes`) и narrative frameworks `scqa` / `pitch_deck_classic`
-- Reference-модуль санитизации `scripts/sanitize-deliverable.mjs` для `deliverable_content` synthesist
-
-### Fixed
-
-- Битые Markdown-таблицы (`||` → `|`) в changelog скиллов и `design-playbook.md`
 
 ## [4.1.0] - 2026-11-25
 
