@@ -6,49 +6,13 @@ Basic usage examples for Hermes Protocol Python models.
 from hermes_protocol import (
     ExecutionRequest,
     ExecutionPlan,
-    OrchestrationOutput,
-    ProjectAar,
-    ItLandscape,
-    ResearchTask,
-    ResearchPlan,
-    ResearchOutput,
-    ProductBrief,
     ProductStrategy,
-    ProductConcept,
-    FinancialModel,
-    RegulatoryGuardrails,
-    PrioritizationRice,
-    TariffStructure,
-    ProductType,
-    BusinessModel,
-    LiquidityPosition,
-    BankContext,
-    BaInputContract,
     BusinessRequirements,
-    ClassicBrd,
-    AgileBacklogItem,
-    RegulatoryNfr,
-    SystemImpactMatrixItem,
-    RegulatoryChecklist,
-    ChecklistItem,
-    LegalReviewRequest,
-    MitigationStatus,
-    ComplianceAuditItem,
+    ResearchOutput,
     LegalComplianceReport,
-    BriefSchema,
-    DocumentType,
-    CustomBranding,
-    SynthesistOutput,
-    VisualizationSpec,
-    EvalRequest,
-    ScoreBreakdown,
-    Severity,
-    CriticalFinding,
     EvaluationReport,
-    AgentTuningLog,
-    Entry,
-    EventType,
-    FlightLog,
+    OrchestrationOutput,
+    ProjectAAR,
     # Enums
     DomainContext,
     RiskLevel,
@@ -58,10 +22,6 @@ from hermes_protocol import (
     OutputFormat,
     SourceTier,
     AgentId,
-    TargetWorker,
-    SystemType,
-    ImpactType,
-    SourceTier as SourceTierEnum,
 )
 
 def create_execution_request():
@@ -81,6 +41,63 @@ def create_execution_request():
         }
     )
     return request
+
+def create_product_strategy():
+    """Create a sample product strategy."""
+    from hermes_protocol import (
+        ProductStrategy,
+        ProductConcept,
+        FinancialModel,
+        RegulatoryGuardrails,
+        PrioritizationRICE,
+    )
+    
+    strategy = ProductStrategy(
+        task_id="PM_2026_01",
+        project_id="SAV_DEP_2026_01",
+        product_concept=ProductConcept(
+            name="Premium Savings Account",
+            description="High-yield savings account with tiered interest rates",
+            target_segment="Retail banking - mass affluent",
+            key_features=[
+                "Tiered interest rates (3.5%-5.0%)",
+                "No monthly fees",
+                "Mobile-first management",
+                "Automatic savings rules"
+            ]
+        ),
+        financial_model=FinancialModel(
+            projected_nim_percent=2.5,
+            projected_nii=500000000,
+            cof_cost_of_funds_percent=8.0,
+            funding_volume_rub=20000000000,
+            placement_rate_percent=12.0,
+            opex_percent=1.5,
+            assumptions={
+                "customer_acquisition_cost": 1500,
+                "monthly_churn_rate": 0.02,
+                "average_balance": 500000
+            }
+        ),
+        regulatory_guardrails=RegulatoryGuardrails(
+            mgs_percent=4.5,
+            psk_percent=12.0,
+            max_rate_spread=4.0,
+            required_disclosures=[
+                "Interest rate calculation method",
+                "Early withdrawal penalties",
+                "Tax implications"
+            ]
+        ),
+        prioritization_rice=PrioritizationRICE(
+            reach=50000,
+            impact=4,
+            confidence_percent=85,
+            effort=3,
+            score=56666.67
+        )
+    )
+    return strategy
 
 def demonstrate_enums():
     """Demonstrate enum usage."""
@@ -106,16 +123,17 @@ def demonstrate_validation():
     """Show validation in action."""
     from pydantic import ValidationError
     
-    print("\n=== Validation Examples ===")
+    print("
+=== Validation Examples ===")
     
     # Valid request
     try:
         request = create_execution_request()
-        print("Valid execution request created")
+        print("✅ Valid execution request created")
         print(f"Project ID: {request.project_id}")
         print(f"Domain: {request.domain_context.value}")
     except ValidationError as e:
-        print(f"Validation failed: {e}")
+        print(f"❌ Validation failed: {e}")
     
     # Invalid request (missing required field)
     try:
@@ -125,7 +143,8 @@ def demonstrate_validation():
             # Missing domain_context and output_requirements
         )
     except ValidationError as e:
-        print("\nExpected validation error for missing fields:")
+        print("
+❌ Expected validation error for missing fields:")
         for error in e.errors():
             print(f"  - {error['loc']}: {error['msg']}")
 
@@ -133,7 +152,8 @@ def demonstrate_serialization():
     """Show serialization/deserialization."""
     import json
     
-    print("\n=== Serialization Examples ===")
+    print("
+=== Serialization Examples ===")
     
     request = create_execution_request()
     
@@ -144,11 +164,13 @@ def demonstrate_serialization():
     
     # To dict (JSON-serializable)
     data = request.model_dump(mode='json')
-    print(f"\nDict keys: {list(data.keys())}")
+    print(f"
+Dict keys: {list(data.keys())}")
     
     # From JSON
     parsed = ExecutionRequest.model_validate_json(json_str)
-    print(f"\nRound-trip successful: {parsed.project_id}")
+    print(f"
+✅ Round-trip successful: {parsed.project_id}")
 
 def main():
     print("Hermes Protocol Python Models - Basic Usage Examples")
@@ -158,7 +180,17 @@ def main():
     demonstrate_validation()
     demonstrate_serialization()
     
-    print("\nAll examples completed successfully!")
+    # Create and show product strategy
+    print("
+=== Product Strategy Example ===")
+    strategy = create_product_strategy()
+    print(f"Product: {strategy.product_concept.name}")
+    print(f"NIM: {strategy.financial_model.projected_nim_percent}%")
+    print(f"NII: {strategy.financial_model.projected_nii:,.0f} RUB")
+    print(f"RICE Score: {strategy.prioritization_rice.score:,.2f}")
+    
+    print("
+✅ All examples completed successfully!")
 
 if __name__ == "__main__":
     main()

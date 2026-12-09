@@ -38,7 +38,9 @@ function findRepoRoot(startDir) {
 const REPO_ROOT = findRepoRoot(__dirname);
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const pythonDir = path.join(REPO_ROOT, 'python', 'hermes_protocol');
-const venvPython = path.join(REPO_ROOT, '.venv', 'bin', 'python');
+const venvPythonPath = path.join(REPO_ROOT, '.venv', 'bin', 'python');
+const venvPython = fs.existsSync(venvPythonPath) ? venvPythonPath : 'python3';
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version;
 
 function listSchemaFiles(dir, base = '') {
   const result = [];
@@ -71,6 +73,12 @@ function rewriteRefs(obj, definitionsMap, allSchemas) {
     if (key === '$ref' && typeof value === 'string') {
       // Rewrite URN refs to common definitions
       if (value.startsWith('urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/')) {
+        const defName = value.split('/').pop();
+        result[key] = `#/definitions/${defName}`;
+      }
+      // HTTPS refs to common definitions (SchemaVersion, TimestampISO): без этого
+      // datamodel-code-generator уходит в HTTP-fetch hermes-protocol.example и падает.
+      else if (value.startsWith('https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/')) {
         const defName = value.split('/').pop();
         result[key] = `#/definitions/${defName}`;
       } 
@@ -116,6 +124,7 @@ function runDatamodelCodeGenerator(inputFile, outputFile, options = {}) {
     '--use-schema-description',
     '--use-title-as-name',
     '--collapse-root-models',
+    '--disable-timestamp',
     '--target-python-version', '3.11',
     '--class-name', options.className || 'Model'
   ];
@@ -271,7 +280,17 @@ function generatePythonModels() {
   }
 
   // Generate __init__.py
+  // Имена классов берём из сгенерированного models.py, а не из хардкода:
+  // datamodel-code-generator меняет нейминг (ProjectAAR -> ProjectAar),
+  // и статичный список в шаблоне ломает импорт пакета.
   const initPath = path.join(pythonDir, '__init__.py');
+  const modelClassNames = [...combinedModels.matchAll(/^class (\w+)/gm)].map((m) => m[1]);
+  const contractClassNames = generatedFiles.map((schemaName) => {
+    const norm = schemaName.replace(/_/g, '').toLowerCase();
+    const found = modelClassNames.find((c) => c.replace(/_/g, '').toLowerCase() === norm);
+    if (!found) throw new Error(`Не найден класс модели для схемы ${schemaName}`);
+    return found;
+  });
   const initContent = `"""
 Hermes Protocol Python Models
 =============================
@@ -287,90 +306,23 @@ Contains all 23 contract schemas + 25 common definitions for:
 - Document synthesis & rendering
 - Quality evaluation & audit
 
-Version: 5.1.0
+Version: ${pkgVersion}
 Source: https://github.com/DenisZakharov2/hermes-protocol-team
 """
 
 # Re-export all models for convenient imports
 from .models import *
 
-__version__ = "5.1.0"
+__version__ = "${pkgVersion}"
 __all__ = [
-    # Common definitions (enums & base types)
-    "AgentId",
-    "DomainContext", 
-    "RiskLevel",
-    "LegalStatus",
-    "ExecutionStatus",
-    "StageGateVerdict",
-    "OutputFormat",
-    "SourceTier",
-    "TargetWorker",
-    "SystemType",
-    "ImpactType",
-    "ProjectId",
-    "TaskId",
-    "EvalId",
-    "TimestampISO",
-    "VersionString",
-    "Percentage",
-    "BasisPoints",
-    "CurrencyAmount",
-    "SourceId",
-    "RegulationRef",
-    "CourtRef",
-    "QualityThreshold",
-    "QualityWeights",
-    "ArtifactRef",
-    
-    # Contract schemas
-    "ExecutionRequest",
-    "ExecutionPlan", 
-    "OrchestrationOutput",
-    "ProjectAAR",
-    "ITLandscape",
-    "ResearchTask",
-    "ResearchPlan",
-    "ResearchOutput",
-    "ProductBrief",
-    "ProductStrategy",
-    "BAInputContract",
-    "BusinessRequirements",
-    "RegulatoryChecklist",
-    "LegalReviewRequest",
-    "LegalComplianceReport",
-    "BriefSchema",
-    "SynthesistOutput",
-    "EvalRequest",
-    "EvaluationReport",
-    "AgentTuningLog",
-    "FlightLog",
+${modelClassNames.map((c) => `    "${c}",`).join('\n')}
+    "HermesArtifact",
 ]
 
 # Type alias for convenience
 from typing import Union
 HermesArtifact = Union[
-    ExecutionRequest,
-    ExecutionPlan,
-    OrchestrationOutput,
-    ProjectAAR,
-    ITLandscape,
-    ResearchTask,
-    ResearchPlan,
-    ResearchOutput,
-    ProductBrief,
-    ProductStrategy,
-    BAInputContract,
-    BusinessRequirements,
-    RegulatoryChecklist,
-    LegalReviewRequest,
-    LegalComplianceReport,
-    BriefSchema,
-    SynthesistOutput,
-    EvalRequest,
-    EvaluationReport,
-    AgentTuningLog,
-    FlightLog,
+${contractClassNames.map((c) => `    ${c},`).join('\n')}
 ]
 `;
   fs.writeFileSync(initPath, initContent);
@@ -380,7 +332,7 @@ HermesArtifact = Union[
   const pyprojectPath = path.join(REPO_ROOT, 'python', 'pyproject.toml');
   const pyprojectContent = `[project]
 name = "hermes-protocol"
-version = "5.1.0"
+version = "${pkgVersion}"
 description = "Hermes Protocol Python Models - Auto-generated from JSON schemas"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -420,7 +372,8 @@ dev = [
     "black>=26.0.0",
     "isort>=8.0.0",
     "mypy>=1.10.0",
-    "ruff>=0.6.0"
+    "ruff>=0.6.0",
+    "datamodel-code-generator>=0.103.0,<0.104.0"
 ]
 
 [project.urls]

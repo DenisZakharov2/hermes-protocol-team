@@ -70,7 +70,7 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -87,5 +87,14 @@ jobs:
       - name: Regenerate schema reference
         run: npm run generate:docs
 
+      - name: Regenerate OpenAPI, GraphQL and Python models
+        run: |
+          npm run generate:openapi
+          npm run generate:graphql
+          python3 -m venv .venv
+          .venv/bin/pip install datamodel-code-generator==0.103.0
+          npm run generate:python
+          .venv/bin/python -c "import sys; sys.path.insert(0, 'python'); import hermes_protocol"
+
       - name: Check that generated docs are up to date
-        run: git diff --exit-code -- docs/schemas-reference.md docs/04-quality.md
+        run: git diff --exit-code -- docs/schemas-reference.md docs/04-quality.md docs/openapi.json docs/openapi.yaml docs/schema.graphql python/hermes_protocol/models.py python/hermes_protocol/__init__.py python/pyproject.toml python/examples/basic_usage.py python/README.md
