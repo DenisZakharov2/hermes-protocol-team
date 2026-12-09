@@ -232,17 +232,9 @@ function addChangelogHeader(cwd, version) {
 }
 
 describe('sync-version.mjs snapshot tests', () => {
-  let tempRepos = [];
-
-  afterAll(async () => {
-    for (const repo of tempRepos) {
-      try {
-        await repo.cleanup();
-      } catch (e) {
-        // Ignore cleanup errors
-      }
-    }
-  }, 120000);
+  // Temp-репозиторий чистится в afterAll своего describe, а не в конце файла:
+  // иначе все копии (node_modules ~366MB каждая) живут одновременно на tmpfs
+  // и четвёртый setupTempRepo не влезает в hook timeout 120s.
 
   describe('patch bump (3.0.1 -> 3.0.2)', () => {
     let cwd;
@@ -250,9 +242,12 @@ describe('sync-version.mjs snapshot tests', () => {
 
     beforeAll(async () => {
       ({ cwd, cleanup } = await setupTempRepo());
-      tempRepos.push({ cleanup });
       addChangelogHeader(cwd, '3.0.2');
     }, 120000);
+
+    afterAll(async () => {
+      if (cleanup) await cleanup();
+    });
 
     it('should update all expected files', () => {
       const output = runSyncVersion(cwd, '3.0.2');
@@ -348,9 +343,12 @@ describe('sync-version.mjs snapshot tests', () => {
 
     beforeAll(async () => {
       ({ cwd, cleanup } = await setupTempRepo());
-      tempRepos.push({ cleanup });
       addChangelogHeader(cwd, '3.1.0');
     }, 120000);
+
+    afterAll(async () => {
+      if (cleanup) await cleanup();
+    });
 
     it('should update all expected files', () => {
       const output = runSyncVersion(cwd, '3.1.0');
@@ -433,9 +431,12 @@ describe('sync-version.mjs snapshot tests', () => {
 
     beforeAll(async () => {
       ({ cwd, cleanup } = await setupTempRepo());
-      tempRepos.push({ cleanup });
       addChangelogHeader(cwd, '5.0.0');
     }, 120000);
+
+    afterAll(async () => {
+      if (cleanup) await cleanup();
+    });
 
     it('should update all expected files', () => {
       const output = runSyncVersion(cwd, '5.0.0');
@@ -510,8 +511,11 @@ describe('sync-version.mjs snapshot tests', () => {
 
     beforeAll(async () => {
       ({ cwd, cleanup } = await setupTempRepo());
-      tempRepos.push({ cleanup });
     }, 120000);
+
+    afterAll(async () => {
+      if (cleanup) await cleanup();
+    });
 
     it('should fail with invalid version format', () => {
       expect(() => {
