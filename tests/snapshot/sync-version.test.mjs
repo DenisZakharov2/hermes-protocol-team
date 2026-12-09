@@ -33,9 +33,11 @@ const FILES_TO_UPDATE = [
   'schemas/common/definitions.schema.json',
 ];
 
-// package-lock.json is updated via `npm version`, not by sync-version directly
-// Patch bump (same minor): SECURITY.md not changed, package-lock.json skipped = 19 updated
-// Minor/major bump: SECURITY.md changed, package-lock.json skipped = 20 updated
+// package-lock.json, validator VERSION const, schema $id fragments and
+// schema_version fields are synchronized by dedicated sections of the script
+// and logged separately; they are not included in the updated-files count below.
+// Patch bump (same minor): SECURITY.md not changed = 19 updated
+// Minor/major bump: SECURITY.md changed = 20 updated
 const PATCH_BUMP_UPDATED = FILES_TO_UPDATE.length; // 19
 const MINOR_MAJOR_BUMP_UPDATED = FILES_TO_UPDATE.length + 1; // 20
 
@@ -63,6 +65,32 @@ function getVersionFromPackageJson(cwd) {
 function getVersionFromPackageLock(cwd) {
   const lock = JSON.parse(getFileContent(cwd, 'package-lock.json'));
   return lock.packages?.['']?.version ?? lock.version;
+}
+
+function getSchemaVersionConst(cwd) {
+  const m = getFileContent(cwd, 'scripts/validate-json.mjs')?.match(/const VERSION = '([^']+)'/);
+  return m ? m[1] : null;
+}
+
+function getSchemaIdFragments(cwd) {
+  const fragments = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.name.endsWith('.schema.json')) {
+        const m = fs.readFileSync(p, 'utf8').match(/"\$id": "[^"]*#v([\d.]+)"/);
+        fragments.push(m ? m[1] : null);
+      }
+    }
+  };
+  walk(path.join(cwd, 'schemas'));
+  return fragments;
+}
+
+function getExampleSchemaVersion(cwd) {
+  const m = getFileContent(cwd, 'examples/synthesist_output.example.json')?.match(/"schema_version": "([^"]+)"/);
+  return m ? m[1] : null;
 }
 
 function getSecurityTableRows(cwd) {
@@ -250,6 +278,19 @@ describe('sync-version.mjs snapshot tests', () => {
       expect(version).toBe('3.0.2');
     });
 
+    it('should synchronize lock, validator VERSION, schema $ids and schema_version fields', () => {
+      const lock = JSON.parse(getFileContent(cwd, 'package-lock.json'));
+      expect(lock.version).toBe('3.0.2');
+      expect(lock.packages[''].version).toBe('3.0.2');
+      // Schema version follows the MAJOR.MINOR.0 convention, so a patch
+      // bump of the package synchronizes it to 3.0.0, not 3.0.2.
+      expect(getSchemaVersionConst(cwd)).toBe('3.0.0');
+      const fragments = getSchemaIdFragments(cwd).filter(Boolean);
+      expect(fragments.length).toBeGreaterThan(20);
+      expect(fragments.every(f => f === '3.0.0')).toBe(true);
+      expect(getExampleSchemaVersion(cwd)).toBe('3.0.0');
+    });
+
     it('should preserve package-lock.json structure', () => {
       const lockContent = getFileContent(cwd, 'package-lock.json');
       const lock = JSON.parse(lockContent);
@@ -330,6 +371,19 @@ describe('sync-version.mjs snapshot tests', () => {
       expect(getVersionFromPackageJson(cwd)).toBe('3.1.0');
     });
 
+    it('should synchronize lock, validator VERSION, schema $ids and schema_version fields', () => {
+      const lock = JSON.parse(getFileContent(cwd, 'package-lock.json'));
+      expect(lock.version).toBe('3.1.0');
+      expect(lock.packages[''].version).toBe('3.1.0');
+      expect(getSchemaVersionConst(cwd)).toBe('3.1.0');
+      const fragments = getSchemaIdFragments(cwd).filter(Boolean);
+      expect(fragments.length).toBeGreaterThan(20);
+      expect(fragments.every(f => f === '3.1.0')).toBe(true);
+      expect(getExampleSchemaVersion(cwd)).toBe('3.1.0');
+      // README Constitution line follows the full package version
+      expect(getFileContent(cwd, 'README.md')).toContain('**v3.1.0**');
+    });
+
     it('should update SECURITY.md table correctly for minor bump', () => {
       const rows = getSecurityTableRows(cwd);
 
@@ -398,6 +452,17 @@ describe('sync-version.mjs snapshot tests', () => {
 
     it('should update package.json version correctly', () => {
       expect(getVersionFromPackageJson(cwd)).toBe('5.0.0');
+    });
+
+    it('should synchronize lock, validator VERSION, schema $ids and schema_version fields', () => {
+      const lock = JSON.parse(getFileContent(cwd, 'package-lock.json'));
+      expect(lock.version).toBe('5.0.0');
+      expect(lock.packages[''].version).toBe('5.0.0');
+      expect(getSchemaVersionConst(cwd)).toBe('5.0.0');
+      const fragments = getSchemaIdFragments(cwd).filter(Boolean);
+      expect(fragments.length).toBeGreaterThan(20);
+      expect(fragments.every(f => f === '5.0.0')).toBe(true);
+      expect(getExampleSchemaVersion(cwd)).toBe('5.0.0');
     });
 
     it('should update SECURITY.md table correctly for major bump', () => {

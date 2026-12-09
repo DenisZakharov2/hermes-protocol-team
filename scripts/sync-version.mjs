@@ -332,16 +332,94 @@ for (const update of textUpdates) {
   }
 }
 
-// 4. package-lock.json — delegate to npm version
-// We don't update it directly; npm version handles it correctly
-// Verify it's in sync with package.json
+// 3.5. Schema-version group (конвенция MAJOR.MINOR.0: патч-релиз пакета схему не двигает —
+// так жили 5.2.0 в $id/VERSION/schema_version при пакете 5.2.1).
+// Покрывает то, что раньше при релизе правилось руками:
+// константу VERSION в валидаторе, fragment-ы $id схем и schema_version в примерах/контрактах.
+const schemaVersion = `${minorVersion}.0`;
+{
+  let schemaGroupChanged = 0;
+
+  const validatorPath = path.join(process.cwd(), 'scripts/validate-json.mjs');
+  const validatorContent = fs.readFileSync(validatorPath, 'utf8');
+  const newValidatorContent = validatorContent.replace(/const VERSION = '[^']+';/, `const VERSION = '${schemaVersion}';`);
+  if (newValidatorContent !== validatorContent) {
+    fs.writeFileSync(validatorPath, newValidatorContent, 'utf8');
+    schemaGroupChanged++;
+    console.log(`✅ VERSION const in scripts/validate-json.mjs → ${schemaVersion}`);
+  }
+
+  const listFilesRecursive = (dir, suffix) => fs.readdirSync(dir, { withFileTypes: true })
+    .flatMap(entry => entry.isDirectory()
+      ? listFilesRecursive(path.join(dir, entry.name), suffix)
+      : entry.name.endsWith(suffix) ? [path.join(dir, entry.name)] : []);
+
+  for (const filePath of listFilesRecursive(path.join(process.cwd(), 'schemas'), '.schema.json')) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const updated = content.replace(/(#v)\d+\.\d+\.\d+(?=")/g, `$1${schemaVersion}`);
+    if (updated !== content) {
+      fs.writeFileSync(filePath, updated, 'utf8');
+      schemaGroupChanged++;
+    }
+  }
+
+  const schemaVersionTargets = [
+    ...fs.readdirSync(path.join(process.cwd(), 'examples')).filter(f => f.endsWith('.json')).map(f => path.join(process.cwd(), 'examples', f)),
+    ...fs.readdirSync(path.join(process.cwd(), 'skills')).flatMap(skill => {
+      const p = path.join(process.cwd(), 'skills', skill, 'SKILL.md');
+      return fs.existsSync(p) ? [p] : [];
+    }),
+    ...listFilesRecursive(path.join(process.cwd(), 'tests/fixtures'), '.json'),
+  ];
+  for (const filePath of schemaVersionTargets) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    // Подписанные артефакты (signed_artifact envelopes) неизменяемы: schema_version
+    // внутри payload — момент подписания, её замена ломает content_hash/подпись.
+    if (content.includes('"content_hash"')) continue;
+    const updated = content.replace(/"schema_version": "\d+\.\d+\.\d+"/g, `"schema_version": "${schemaVersion}"`);
+    if (updated !== content) {
+      fs.writeFileSync(filePath, updated, 'utf8');
+      schemaGroupChanged++;
+    }
+  }
+
+  if (schemaGroupChanged > 0) {
+    console.log(`✅ Schema version synchronized to ${schemaVersion} (${schemaGroupChanged} files: validator, $id fragments, schema_version fields)`);
+  }
+}
+
+{
+  const readmePath = path.join(process.cwd(), 'README.md');
+  const readmeContent = fs.readFileSync(readmePath, 'utf8');
+  const updatedReadme = readmeContent.replace(/(\*\*Конституция:\*\* \[Hermes_Protocol_Constitution\.md\]\(Hermes_Protocol_Constitution\.md\) \*\*v)\d+\.\d+\.\d+(\*\*)/, `$1${newVersion}$2`);
+  if (updatedReadme !== readmeContent) {
+    fs.writeFileSync(readmePath, updatedReadme, 'utf8');
+    console.log(`✅ README.md Constitution version → ${newVersion}`);
+  }
+}
+
+// 4. package-lock.json — хирургически первые два вхождения "version": root и packages[""].
+// Остальные совпадения по значению — чужие пакеты с той же версией, их трогать нельзя.
 const lockPath = path.join(process.cwd(), 'package-lock.json');
 const lockContent = fs.readFileSync(lockPath, 'utf8');
 const lock = JSON.parse(lockContent);
 if (lock.version !== newVersion || lock.packages?.['']?.version !== newVersion) {
-  console.warn(`⚠️  package-lock.json version mismatch (root: ${lock.version}, pkg: ${lock.packages?.['']?.version}, expected: ${newVersion})`);
-  console.warn(`   Run: npm version ${newVersion} --no-git-tag-version`);
-  results.skipped.push({ file: 'package-lock.json', reason: 'version-mismatch' });
+  const needle = `"version": "${lock.version}"`;
+  const parts = lockContent.split(needle);
+  if (parts.length < 3) {
+    console.warn(`⚠️  package-lock.json: ожидались минимум 2 вхождения ${needle}, найдено ${parts.length - 1}`);
+    results.skipped.push({ file: 'package-lock.json', reason: 'version-mismatch' });
+  } else {
+    const updatedLock = parts[0] + `"version": "${newVersion}"` + parts[1] + `"version": "${newVersion}"` + parts.slice(2).join(needle);
+    fs.writeFileSync(lockPath, updatedLock, 'utf8');
+    const check = JSON.parse(updatedLock);
+    if (check.version !== newVersion || check.packages?.['']?.version !== newVersion) {
+      console.error('❌ package-lock.json: синхронизация не подтвердилась после записи');
+      results.errors.push('package-lock.json');
+    } else {
+      console.log(`✅ package-lock.json synchronized to ${newVersion}`);
+    }
+  }
 } else {
   results.skipped.push({ file: 'package-lock.json', reason: 'already-current' });
 }
