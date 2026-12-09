@@ -79,6 +79,10 @@ components:
       bearerFormat: JWT
       description: JWT Bearer token for user authentication
   schemas:
+    SchemaVersion:
+      type: string
+      description: Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
+      pattern: ^\d+\.\d+\.\d+$
     ProjectId:
       type: string
       description: Уникальный идентификатор проекта (UPPER_SNAKE_CASE)
@@ -266,6 +270,37 @@ components:
       required:
         - ref
       additionalProperties: false
+    LegalContour:
+      type: object
+      description: Актуальный правовой контур проекта на момент выполнения.
+      properties:
+        version:
+          type: string
+          description: Версия правового контура
+        as_of_date:
+          type: string
+          description: Дата, на которую актуальны нормы.
+          format: date
+        sources_checked_at:
+          type: string
+          description: Время последней проверки первичных источников.
+          format: date-time
+        primary_sources:
+          type: array
+          description: Основные источники, использованные при актуализации.
+          items:
+            type: string
+        snapshot_ref:
+          type: string
+          description: Относительный путь к полному снимку правового контура (опционально).
+        notes:
+          type: string
+          description: Краткое описание ключевых изменений относительно предыдущей версии.
+      required:
+        - version
+        - as_of_date
+        - sources_checked_at
+      additionalProperties: false
     execution_request:
       type: object
       description: 'Входной запрос Заказчика: проект, домен, требуемые артефакты и порог качества.'
@@ -301,6 +336,8 @@ components:
             - target_artifacts
             - quality_threshold
           additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - user_prompt
@@ -358,6 +395,23 @@ components:
                   - COMPLETED
                   - BLOCKED
                 description: Текущий статус этапа в жизненном цикле проекта.
+              optional:
+                type: boolean
+                description: Этап опциональный — может быть пропущен без блокировки пайплайна.
+              parallel_group:
+                type:
+                  - string
+                  - 'null'
+                description: >-
+                  Группа параллельного исполнения. Этапы с одинаковым parallel_group могут выполняться одновременно.
+                  null — этап не в параллельной группе.
+              skip_condition:
+                type:
+                  - string
+                  - 'null'
+                description: >-
+                  Условие пропуска этапа. Если условие истинно, этап пропускается без выполнения. null — условие не
+                  задано.
             required:
               - stage_id
               - stage_code
@@ -389,12 +443,17 @@ components:
             - status
             - approved_by_human
           additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
       required:
         - project_id
         - plan_version
         - created_at
         - stages
         - approval
+        - legal_contour
       additionalProperties: false
     orchestration_output:
       allOf:
@@ -484,6 +543,8 @@ components:
           type: string
           description: 'Относительный путь к эпизодической памяти проекта: cases/{project_id}/. ProjectId — UPPER_SNAKE_CASE.'
           pattern: ^cases/[A-Z0-9_]+/$
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - human_rating
@@ -522,6 +583,8 @@ components:
               - impact_type
               - integration_points
             additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - systems
@@ -558,6 +621,8 @@ components:
           type: array
           items:
             type: string
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
@@ -601,6 +666,8 @@ components:
               - target_tier
               - status
             additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
@@ -708,6 +775,8 @@ components:
               - reliability_score
               - illustrative
             additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
@@ -755,6 +824,8 @@ components:
           additionalProperties: false
         market_data:
           $ref: '#/components/schemas/ArtifactRef'
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
@@ -939,6 +1010,10 @@ components:
             - effort
             - score
           additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
       required:
         - task_id
         - project_id
@@ -967,6 +1042,8 @@ components:
             - CLASSIC_BRD
             - AGILE_USER_STORIES
             - HYBRID
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
@@ -1039,6 +1116,10 @@ components:
                 properties:
                   masking_exception:
                     $ref: '#/properties/regulatory_nfr/properties/masking_exception'
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
       required:
         - task_id
         - project_id
@@ -1064,6 +1145,14 @@ components:
                 type: string
               regulation:
                 $ref: '#/components/schemas/RegulationRef'
+              source_url:
+                type: string
+                description: Ссылка на первичную редакцию нормы
+                format: uri
+              effective_date:
+                type: string
+                description: Дата вступления в силу использованной редакции
+                format: date
               verification_method:
                 type: string
             required:
@@ -1074,9 +1163,14 @@ components:
             additionalProperties: false
         project_id:
           $ref: '#/components/schemas/ProjectId'
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - checklist_items
+        - legal_contour
       additionalProperties: false
     legal_review_request:
       type: object
@@ -1094,6 +1188,8 @@ components:
           type: string
         jurisdiction:
           type: string
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - product_concept
@@ -1133,16 +1229,21 @@ components:
           type: array
           items:
             type: string
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
       required:
         - project_id
         - legal_status
         - overall_risk_score
         - compliance_audit
         - contract_disclaimers_required
+        - legal_contour
       additionalProperties: false
     brief_schema:
       type: object
-      description: 'Бриф на синтез и верстку: тип документа, формат, аудитория и брендинг.'
+      description: 'Бриф на синтез и верстку: тип документа, формат, аудитория, брендинг и уточнения ожиданий.'
       properties:
         task_id:
           $ref: '#/components/schemas/TaskId'
@@ -1155,6 +1256,10 @@ components:
             - executive_summary
             - analytical_memo
             - market_research_whitepaper
+            - board_presentation
+            - compliance_dashboard
+            - product_one_pager
+          description: Тип выходного документа для research-synthesist
         output_format:
           $ref: '#/components/schemas/OutputFormat'
         target_audience:
@@ -1164,6 +1269,9 @@ components:
             - investor
             - technical
             - general_business
+            - board
+            - regulator
+          description: Целевая аудитория документа
         custom_branding:
           type: object
           properties:
@@ -1175,6 +1283,8 @@ components:
               pattern: ^#[0-9A-Fa-f]{6}$
             font_family:
               type: string
+              minLength: 1
+              maxLength: 100
           required:
             - primary_color
             - accent_color
@@ -1182,6 +1292,73 @@ components:
           additionalProperties: false
         research_data:
           $ref: '#/components/schemas/ArtifactRef'
+        narrative_angle:
+          type: string
+          description: Ключевой тезис / so-what документа
+          minLength: 1
+          maxLength: 2000
+        key_messages:
+          type: array
+          description: 3–5 ключевых сообщений, которые должны быть донесены
+          items:
+            type: string
+            minLength: 1
+            maxLength: 300
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+        desired_length:
+          type: object
+          description: Желаемая длина документа (одно из полей slides/pages/minutes, если задано)
+          properties:
+            slides:
+              type: integer
+              minimum: 1
+              maximum: 200
+            pages:
+              type: integer
+              minimum: 1
+              maximum: 500
+            minutes:
+              type: integer
+              minimum: 1
+              maximum: 600
+          additionalProperties: false
+        visual_priorities:
+          type: array
+          description: Приоритетные типы визуализаций
+          items:
+            type: string
+            enum:
+              - kpi_cards
+              - annotated_chart
+              - risk_heatmap
+              - waterfall
+              - competitive_matrix
+              - customer_journey
+              - compliance_matrix
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+        industry_context:
+          type: string
+          description: 'Например: retail_banking, payments, investment'
+          minLength: 1
+          maxLength: 200
+        tone_nuance:
+          type: string
+          enum:
+            - conservative_authoritative
+            - innovative_confident
+            - cautious_compliance
+          description: Оттенок тона документа
+        require_clarification:
+          type: boolean
+          description: Нужен ли этап уточнения ожиданий заказчика через оркестратор
+        clarification_answers:
+          $ref: '#/components/schemas/ArtifactRef'
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
@@ -1193,26 +1370,33 @@ components:
       additionalProperties: false
     synthesist_output:
       type: object
-      description: 'Выходной контракт синтеза: разметка или код документа, диаграммы и сноски.'
+      description: 'Выходной контракт синтеза: разметка или код документа, диаграммы, сноски и метаданные.'
       properties:
-        citations_index:
-          type: array
-          items:
-            type: string
-        deliverable_content:
-          type: string
-        generated_diagrams:
-          type: array
-          items:
-            type: string
-        output_format:
-          $ref: '#/components/schemas/OutputFormat'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
         task_id:
           $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        output_format:
+          $ref: '#/components/schemas/OutputFormat'
+        deliverable_content:
+          type: string
+          description: Основное содержимое артефакта (Marp/Typst/Markdown/PPTX-скрипт и т.п.)
+          minLength: 1
+        generated_diagrams:
+          type: array
+          description: Сгенерированный код диаграмм (Mermaid, graphviz и т.п.)
+          items:
+            type: string
+            minLength: 1
+        citations_index:
+          type: array
+          description: Сноски и источники для цифр и тезисов
+          items:
+            type: string
+            minLength: 1
         visualization_specs:
           type: array
+          description: Спецификации визуализаций для вставки в документ
           items:
             type: object
             properties:
@@ -1221,6 +1405,7 @@ components:
                 description: Тип визуализации (bar, line, table и т. п.)
               title:
                 type: string
+                description: Заголовок визуализации
               source:
                 type: string
                 description: Ссылка на артефакт-источник данных
@@ -1229,11 +1414,256 @@ components:
               - title
               - source
             additionalProperties: false
+        slides:
+          type: array
+          description: >-
+            Структурированные слайды. Inline-определение вместо внешнего slide.schema.json: второй потребитель
+            отсутствует, а внешний $ref потребовал бы регистрации в обоих валидаторах и всех генераторах. Вынести в
+            отдельный файл, когда появится второй потребитель.
+          items:
+            type: object
+            properties:
+              slide_id:
+                type: string
+                description: Уникальный идентификатор слайда (S01, S02, ...)
+                pattern: ^S[0-9]{2,3}$
+              action_title:
+                type: string
+                description: Action Title — вывод / so-what, а не тема слайда
+                minLength: 10
+                maxLength: 140
+              main_idea:
+                type: string
+                description: Одна основная идея слайда
+                minLength: 1
+                maxLength: 500
+              content_blocks:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - bullet
+                        - kpi
+                        - quote
+                        - callout
+                        - footnote_ref
+                    text:
+                      type: string
+                      maxLength: 350
+                    citation_ids:
+                      type: array
+                      items:
+                        type: string
+                      uniqueItems: true
+                  required:
+                    - type
+                    - text
+                  additionalProperties: false
+                maxItems: 4
+              primary_visual:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - kpi_cards
+                      - annotated_chart
+                      - risk_heatmap
+                      - waterfall
+                      - competitive_matrix
+                      - customer_journey
+                      - compliance_matrix
+                      - funnel
+                      - cohort
+                      - tornado
+                      - none
+                  title:
+                    type: string
+                    maxLength: 120
+                  source_artifact:
+                    type: string
+                    description: Ссылка на подписанный артефакт-источник данных
+                  data_spec:
+                    type: object
+                    description: Структурированные данные, Plotly/Chart.js config или Mermaid-код
+                  alt_text:
+                    type: string
+                    description: Альтернативный текст для accessibility
+                    maxLength: 300
+                additionalProperties: false
+              speaker_notes:
+                type: string
+                description: Заметки докладчика (не отображаются на слайде)
+                maxLength: 2500
+              citations:
+                type: array
+                description: Сноски, привязанные к данному слайду
+                items:
+                  type: string
+              layout_hint:
+                type: string
+                enum:
+                  - title_only
+                  - title_content
+                  - two_column
+                  - kpi_heavy
+                  - visual_dominant
+                  - full_bleed
+            required:
+              - slide_id
+              - action_title
+              - main_idea
+            additionalProperties: false
+          minItems: 1
+          maxItems: 60
+        applied_key_messages:
+          type: array
+          description: Ключевые сообщения из брифа, применённые в артефакте
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+        narrative_framework_used:
+          type: string
+          enum:
+            - 6-act
+            - pyramid
+            - hybrid
+            - scqa
+            - pitch_deck_classic
+          description: Использованный фреймворк повествования
+        clarification_was_used:
+          type: boolean
+          description: Были ли использованы ответы заказчика на уточняющие вопросы
+        clarification_rounds:
+          type: integer
+          description: Количество раундов уточнения ожиданий заказчика
+          minimum: 0
+          maximum: 2
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - task_id
         - project_id
         - output_format
         - deliverable_content
+      additionalProperties: false
+    clarification_questions:
+      type: object
+      description: Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator).
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              round:
+                type: integer
+                description: Номер раунда уточнений
+                minimum: 1
+                maximum: 2
+              questions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      description: Уникальный идентификатор вопроса в рамках пакета
+                      minLength: 1
+                      maxLength: 50
+                    text:
+                      type: string
+                      description: Текст уточняющего вопроса
+                      minLength: 1
+                      maxLength: 1000
+                    recommended_answer:
+                      type: string
+                      description: Рекомендуемый ответ заказчика
+                      minLength: 1
+                      maxLength: 1000
+                    rationale:
+                      type: string
+                      description: Обоснование рекомендуемого ответа
+                      minLength: 1
+                      maxLength: 1000
+                    depends_on:
+                      type: array
+                      description: Идентификаторы предыдущих вопросов, от которых зависит этот вопрос
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 50
+                      uniqueItems: true
+                  required:
+                    - id
+                    - text
+                    - recommended_answer
+                    - rationale
+                  additionalProperties: false
+                minItems: 1
+                maxItems: 10
+            required:
+              - round
+              - questions
+            additionalProperties: false
+          minItems: 1
+          maxItems: 2
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+      required:
+        - task_id
+        - project_id
+        - rounds
+      additionalProperties: false
+    clarification_answers:
+      type: object
+      description: Ответы заказчика на уточняющие вопросы synthesist.
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        answers:
+          type: array
+          description: Список ответов на уточняющие вопросы
+          items:
+            type: object
+            properties:
+              question_id:
+                type: string
+                description: Идентификатор вопроса из clarification_questions.json
+                minLength: 1
+                maxLength: 50
+              answer:
+                type: string
+                description: Ответ заказчика
+                minLength: 1
+                maxLength: 2000
+              accepted_recommendation:
+                type: boolean
+                description: Принял ли заказчик рекомендуемый ответ
+            required:
+              - question_id
+              - answer
+            additionalProperties: false
+          minItems: 1
+          maxItems: 20
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+      required:
+        - task_id
+        - project_id
+        - answers
       additionalProperties: false
     eval_request:
       type: object
@@ -1279,6 +1709,8 @@ components:
           uniqueItems: true
         quality_threshold:
           $ref: '#/components/schemas/QualityThreshold'
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - eval_id
         - project_id
@@ -1370,6 +1802,8 @@ components:
           type: array
           items:
             type: string
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - eval_id
         - project_id
@@ -1415,6 +1849,8 @@ components:
               - observation
               - proposed_patch
             additionalProperties: false
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - entries
@@ -1462,6 +1898,8 @@ components:
                   properties:
                     legal_iteration:
                       $ref: '#/properties/entries/items/properties/legal_iteration'
+        schema_version:
+          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
       required:
         - project_id
         - agent_id

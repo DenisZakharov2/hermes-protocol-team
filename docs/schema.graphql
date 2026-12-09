@@ -167,6 +167,7 @@ type ExecutionRequest {
     """
   domainContext: Domaincontext!
   outputRequirements: JSON!
+  schemaVersion: String
 }
 
 type ExecutionPlan {
@@ -178,6 +179,8 @@ type ExecutionPlan {
   createdAt: Timestampiso!
   stages: [JSON]!
   approval: JSON!
+  schemaVersion: String
+  legalContour: Legalcontour!
 }
 
 type OrchestrationOutput {
@@ -193,6 +196,8 @@ type OrchestrationOutput {
   stageGateHistory: [JSON]!
   finalPackage: JSON
   projectAar: Artifactref
+  schemaVersion: String
+  legalContour: Legalcontour
 }
 
 type ProjectAar {
@@ -209,6 +214,7 @@ type ProjectAar {
     """
     Относительный путь к эпизодической памяти проекта: cases/{project_id}/. ProjectId — UPPER_SNAKE_CASE.
     """
+  schemaVersion: String
 }
 
 type ItLandscape {
@@ -217,6 +223,7 @@ type ItLandscape {
   """
   projectId: Projectid!
   systems: [JSON]!
+  schemaVersion: String
 }
 
 type ResearchTask {
@@ -231,6 +238,7 @@ type ResearchTask {
   depthLevel: Enum!
   requiredEntities: [String]!
   outOfScope: [String]!
+  schemaVersion: String
 }
 
 type ResearchPlan {
@@ -241,6 +249,7 @@ type ResearchPlan {
   projectId: Projectid!
   createdAt: Timestampiso!
   subqueries: [JSON]!
+  schemaVersion: String
 }
 
 type ResearchOutput {
@@ -263,6 +272,7 @@ type ResearchOutput {
     """
     Каталог источников. source_id уникальны; quantifiable_metrics[].source_id обязан ссылаться на один из них; минимум один источник — первичный (illustrative: false).
     """
+  schemaVersion: String
 }
 
 type ProductBrief {
@@ -274,6 +284,7 @@ type ProductBrief {
   productType: Enum!
   bankContext: JSON!
   marketData: Artifactref!
+  schemaVersion: String
 }
 
 type ProductStrategy {
@@ -298,6 +309,8 @@ type ProductStrategy {
     """
     Приоритизация RICE с явными компонентами; score вычисляется из них, а не задаётся произвольно.
     """
+  schemaVersion: String
+  legalContour: Legalcontour
 }
 
 type BaInputContract {
@@ -310,6 +323,7 @@ type BaInputContract {
   regulatoryChecklist: Artifactref!
   itLandscape: Artifactref!
   outputFormat: Enum!
+  schemaVersion: String
 }
 
 type BusinessRequirements {
@@ -322,6 +336,8 @@ type BusinessRequirements {
   classicBrd: JSON!
   agileBacklog: [JSON]!
   regulatoryNfr: String!
+  schemaVersion: String
+  legalContour: Legalcontour
 }
 
 type RegulatoryChecklist {
@@ -330,6 +346,8 @@ type RegulatoryChecklist {
   """
   checklistItems: [JSON]!
   projectId: Projectid!
+  legalContour: Legalcontour!
+  schemaVersion: String
 }
 
 type LegalReviewRequest {
@@ -341,6 +359,7 @@ type LegalReviewRequest {
   businessRequirements: Artifactref | String
   targetAudience: String!
   jurisdiction: String!
+  schemaVersion: String
 }
 
 type LegalComplianceReport {
@@ -352,32 +371,147 @@ type LegalComplianceReport {
   overallRiskScore: Risklevel!
   complianceAudit: [String]!
   contractDisclaimersRequired: [String]!
+  schemaVersion: String
+  legalContour: Legalcontour!
 }
 
 type BriefSchema {
   """
-  Бриф на синтез и верстку: тип документа, формат, аудитория и брендинг.
+  Бриф на синтез и верстку: тип документа, формат, аудитория, брендинг и уточнения ожиданий.
   """
   taskId: Taskid!
   projectId: Projectid!
   documentType: Enum!
+    """
+    Тип выходного документа для research-synthesist
+    """
   outputFormat: Outputformat!
   targetAudience: Enum!
+    """
+    Целевая аудитория документа
+    """
   customBranding: JSON!
   researchData: Artifactref!
+  narrativeAngle: String
+    """
+    Ключевой тезис / so-what документа
+    """
+  keyMessages: [String]
+    """
+    3–5 ключевых сообщений, которые должны быть донесены
+    """
+  desiredLength: JSON
+    """
+    Желаемая длина документа (одно из полей slides/pages/minutes, если задано)
+    """
+  visualPriorities: [Enum]
+    """
+    Приоритетные типы визуализаций
+    """
+  industryContext: String
+    """
+    Например: retail_banking, payments, investment
+    """
+  toneNuance: Enum
+    """
+    Оттенок тона документа
+    """
+  requireClarification: Boolean
+    """
+    Нужен ли этап уточнения ожиданий заказчика через оркестратор
+    """
+  clarificationAnswers: Artifactref
+    """
+    Ссылка на clarification_answers.json, если уточнение уже пройдено
+    """
+  schemaVersion: String
 }
 
 type SynthesistOutput {
   """
-  Выходной контракт синтеза: разметка или код документа, диаграммы и сноски.
+  Выходной контракт синтеза: разметка или код документа, диаграммы, сноски и метаданные.
   """
-  citationsIndex: [String]
-  deliverableContent: String!
-  generatedDiagrams: [String]
-  outputFormat: Outputformat!
-  projectId: Projectid!
   taskId: Taskid!
+    """
+    Идентификатор задачи синтеза
+    """
+  projectId: Projectid!
+    """
+    Идентификатор проекта
+    """
+  outputFormat: Outputformat!
+    """
+    Формат выходного документа
+    """
+  deliverableContent: String!
+    """
+    Основное содержимое артефакта (Marp/Typst/Markdown/PPTX-скрипт и т.п.)
+    """
+  generatedDiagrams: [String]
+    """
+    Сгенерированный код диаграмм (Mermaid, graphviz и т.п.)
+    """
+  citationsIndex: [String]
+    """
+    Сноски и источники для цифр и тезисов
+    """
   visualizationSpecs: [JSON]
+    """
+    Спецификации визуализаций для вставки в документ
+    """
+  slides: [JSON]
+    """
+    Структурированные слайды. Inline-определение вместо внешнего slide.schema.json: второй потребитель отсутствует, а внешний $ref потребовал бы регистрации в обоих валидаторах и всех генераторах. Вынести в отдельный файл, когда появится второй потребитель.
+    """
+  appliedKeyMessages: [String]
+    """
+    Ключевые сообщения из брифа, применённые в артефакте
+    """
+  narrativeFrameworkUsed: Enum
+    """
+    Использованный фреймворк повествования
+    """
+  clarificationWasUsed: Boolean
+    """
+    Были ли использованы ответы заказчика на уточняющие вопросы
+    """
+  clarificationRounds: Int
+    """
+    Количество раундов уточнения ожиданий заказчика
+    """
+  schemaVersion: String
+    """
+    Версия схемы артефакта
+    """
+}
+
+type ClarificationQuestions {
+  """
+  Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator).
+  """
+  taskId: Taskid!
+  projectId: Projectid!
+  rounds: [JSON]!
+  schemaVersion: String
+    """
+    Версия схемы уточняющих вопросов
+    """
+}
+
+type ClarificationAnswers {
+  """
+  Ответы заказчика на уточняющие вопросы synthesist.
+  """
+  taskId: Taskid!
+  projectId: Projectid!
+  answers: [JSON]!
+    """
+    Список ответов на уточняющие вопросы
+    """
+  schemaVersion: String
+    """
+    Версия схемы ответов на уточнения
+    """
 }
 
 type EvalRequest {
@@ -400,6 +534,7 @@ type EvalRequest {
     Непустой массив ссылок на связанные артефакты (минимум один). Для аудита BRD передавайте product_strategy, research_output, legal_compliance_report и regulatory_checklist, чтобы ось Cross-Artifact Consistency получала полный контекст.
     """
   qualityThreshold: Qualitythreshold!
+  schemaVersion: String
 }
 
 type EvaluationReport {
@@ -421,6 +556,7 @@ type EvaluationReport {
     Только находки уровня HIGH или CRITICAL. MEDIUM/LOW-замечания переносятся в actionable_fixes.
     """
   actionableFixes: [String]!
+  schemaVersion: String
 }
 
 type AgentTuningLog {
@@ -429,6 +565,7 @@ type AgentTuningLog {
   """
   projectId: Projectid!
   entries: [JSON]!
+  schemaVersion: String
 }
 
 type FlightLog {
@@ -442,6 +579,7 @@ type FlightLog {
     Очищенный от потенциальных инъекций запрос Заказчика. Макс. 5000 символов. Заполняется оркестратором перед стартом.
     """
   entries: [String | String]!
+  schemaVersion: String
 }
 
 # =============================================================================
@@ -459,6 +597,7 @@ input ExecutionRequestInput {
     """
   domainContext: Domaincontext!
   outputRequirements: JSON!
+  schemaVersion: String
 }
 
 input ExecutionPlanInput {
@@ -470,6 +609,8 @@ input ExecutionPlanInput {
   createdAt: Timestampiso!
   stages: [JSON]!
   approval: JSON!
+  schemaVersion: String
+  legalContour: Legalcontour!
 }
 
 input OrchestrationOutputInput {
@@ -485,6 +626,8 @@ input OrchestrationOutputInput {
   stageGateHistory: [JSON]!
   finalPackage: JSON
   projectAar: Artifactref
+  schemaVersion: String
+  legalContour: Legalcontour
 }
 
 input ProjectAarInput {
@@ -501,6 +644,7 @@ input ProjectAarInput {
     """
     Относительный путь к эпизодической памяти проекта: cases/{project_id}/. ProjectId — UPPER_SNAKE_CASE.
     """
+  schemaVersion: String
 }
 
 input ItLandscapeInput {
@@ -509,6 +653,7 @@ input ItLandscapeInput {
   """
   projectId: Projectid!
   systems: [JSON]!
+  schemaVersion: String
 }
 
 input ResearchTaskInput {
@@ -523,6 +668,7 @@ input ResearchTaskInput {
   depthLevel: Enum!
   requiredEntities: [String]!
   outOfScope: [String]!
+  schemaVersion: String
 }
 
 input ResearchPlanInput {
@@ -533,6 +679,7 @@ input ResearchPlanInput {
   projectId: Projectid!
   createdAt: Timestampiso!
   subqueries: [JSON]!
+  schemaVersion: String
 }
 
 input ResearchOutputInput {
@@ -555,6 +702,7 @@ input ResearchOutputInput {
     """
     Каталог источников. source_id уникальны; quantifiable_metrics[].source_id обязан ссылаться на один из них; минимум один источник — первичный (illustrative: false).
     """
+  schemaVersion: String
 }
 
 input ProductBriefInput {
@@ -566,6 +714,7 @@ input ProductBriefInput {
   productType: Enum!
   bankContext: JSON!
   marketData: Artifactref!
+  schemaVersion: String
 }
 
 input ProductStrategyInput {
@@ -590,6 +739,8 @@ input ProductStrategyInput {
     """
     Приоритизация RICE с явными компонентами; score вычисляется из них, а не задаётся произвольно.
     """
+  schemaVersion: String
+  legalContour: Legalcontour
 }
 
 input BaInputContractInput {
@@ -602,6 +753,7 @@ input BaInputContractInput {
   regulatoryChecklist: Artifactref!
   itLandscape: Artifactref!
   outputFormat: Enum!
+  schemaVersion: String
 }
 
 input BusinessRequirementsInput {
@@ -614,6 +766,8 @@ input BusinessRequirementsInput {
   classicBrd: JSON!
   agileBacklog: [JSON]!
   regulatoryNfr: String!
+  schemaVersion: String
+  legalContour: Legalcontour
 }
 
 input RegulatoryChecklistInput {
@@ -622,6 +776,8 @@ input RegulatoryChecklistInput {
   """
   checklistItems: [JSON]!
   projectId: Projectid!
+  legalContour: Legalcontour!
+  schemaVersion: String
 }
 
 input LegalReviewRequestInput {
@@ -633,6 +789,7 @@ input LegalReviewRequestInput {
   businessRequirements: Artifactref | String
   targetAudience: String!
   jurisdiction: String!
+  schemaVersion: String
 }
 
 input LegalComplianceReportInput {
@@ -644,32 +801,147 @@ input LegalComplianceReportInput {
   overallRiskScore: Risklevel!
   complianceAudit: [String]!
   contractDisclaimersRequired: [String]!
+  schemaVersion: String
+  legalContour: Legalcontour!
 }
 
 input BriefSchemaInput {
   """
-  Бриф на синтез и верстку: тип документа, формат, аудитория и брендинг.
+  Бриф на синтез и верстку: тип документа, формат, аудитория, брендинг и уточнения ожиданий.
   """
   taskId: Taskid!
   projectId: Projectid!
   documentType: Enum!
+    """
+    Тип выходного документа для research-synthesist
+    """
   outputFormat: Outputformat!
   targetAudience: Enum!
+    """
+    Целевая аудитория документа
+    """
   customBranding: JSON!
   researchData: Artifactref!
+  narrativeAngle: String
+    """
+    Ключевой тезис / so-what документа
+    """
+  keyMessages: [String]
+    """
+    3–5 ключевых сообщений, которые должны быть донесены
+    """
+  desiredLength: JSON
+    """
+    Желаемая длина документа (одно из полей slides/pages/minutes, если задано)
+    """
+  visualPriorities: [Enum]
+    """
+    Приоритетные типы визуализаций
+    """
+  industryContext: String
+    """
+    Например: retail_banking, payments, investment
+    """
+  toneNuance: Enum
+    """
+    Оттенок тона документа
+    """
+  requireClarification: Boolean
+    """
+    Нужен ли этап уточнения ожиданий заказчика через оркестратор
+    """
+  clarificationAnswers: Artifactref
+    """
+    Ссылка на clarification_answers.json, если уточнение уже пройдено
+    """
+  schemaVersion: String
 }
 
 input SynthesistOutputInput {
   """
-  Выходной контракт синтеза: разметка или код документа, диаграммы и сноски.
+  Выходной контракт синтеза: разметка или код документа, диаграммы, сноски и метаданные.
   """
-  citationsIndex: [String]
-  deliverableContent: String!
-  generatedDiagrams: [String]
-  outputFormat: Outputformat!
-  projectId: Projectid!
   taskId: Taskid!
+    """
+    Идентификатор задачи синтеза
+    """
+  projectId: Projectid!
+    """
+    Идентификатор проекта
+    """
+  outputFormat: Outputformat!
+    """
+    Формат выходного документа
+    """
+  deliverableContent: String!
+    """
+    Основное содержимое артефакта (Marp/Typst/Markdown/PPTX-скрипт и т.п.)
+    """
+  generatedDiagrams: [String]
+    """
+    Сгенерированный код диаграмм (Mermaid, graphviz и т.п.)
+    """
+  citationsIndex: [String]
+    """
+    Сноски и источники для цифр и тезисов
+    """
   visualizationSpecs: [JSON]
+    """
+    Спецификации визуализаций для вставки в документ
+    """
+  slides: [JSON]
+    """
+    Структурированные слайды. Inline-определение вместо внешнего slide.schema.json: второй потребитель отсутствует, а внешний $ref потребовал бы регистрации в обоих валидаторах и всех генераторах. Вынести в отдельный файл, когда появится второй потребитель.
+    """
+  appliedKeyMessages: [String]
+    """
+    Ключевые сообщения из брифа, применённые в артефакте
+    """
+  narrativeFrameworkUsed: Enum
+    """
+    Использованный фреймворк повествования
+    """
+  clarificationWasUsed: Boolean
+    """
+    Были ли использованы ответы заказчика на уточняющие вопросы
+    """
+  clarificationRounds: Int
+    """
+    Количество раундов уточнения ожиданий заказчика
+    """
+  schemaVersion: String
+    """
+    Версия схемы артефакта
+    """
+}
+
+input ClarificationQuestionsInput {
+  """
+  Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator).
+  """
+  taskId: Taskid!
+  projectId: Projectid!
+  rounds: [JSON]!
+  schemaVersion: String
+    """
+    Версия схемы уточняющих вопросов
+    """
+}
+
+input ClarificationAnswersInput {
+  """
+  Ответы заказчика на уточняющие вопросы synthesist.
+  """
+  taskId: Taskid!
+  projectId: Projectid!
+  answers: [JSON]!
+    """
+    Список ответов на уточняющие вопросы
+    """
+  schemaVersion: String
+    """
+    Версия схемы ответов на уточнения
+    """
 }
 
 input EvalRequestInput {
@@ -692,6 +964,7 @@ input EvalRequestInput {
     Непустой массив ссылок на связанные артефакты (минимум один). Для аудита BRD передавайте product_strategy, research_output, legal_compliance_report и regulatory_checklist, чтобы ось Cross-Artifact Consistency получала полный контекст.
     """
   qualityThreshold: Qualitythreshold!
+  schemaVersion: String
 }
 
 input EvaluationReportInput {
@@ -713,6 +986,7 @@ input EvaluationReportInput {
     Только находки уровня HIGH или CRITICAL. MEDIUM/LOW-замечания переносятся в actionable_fixes.
     """
   actionableFixes: [String]!
+  schemaVersion: String
 }
 
 input AgentTuningLogInput {
@@ -721,6 +995,7 @@ input AgentTuningLogInput {
   """
   projectId: Projectid!
   entries: [JSON]!
+  schemaVersion: String
 }
 
 input FlightLogInput {
@@ -734,6 +1009,7 @@ input FlightLogInput {
     Очищенный от потенциальных инъекций запрос Заказчика. Макс. 5000 символов. Заполняется оркестратором перед стартом.
     """
   entries: [String | String]!
+  schemaVersion: String
 }
 
 # =============================================================================
