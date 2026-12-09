@@ -22,6 +22,41 @@
     "Ставка 11,2% конкурентоспособна в TOP-10",
     "Модель фондирования устойчива"
   ],
+  "slides": [
+    {
+      "slide_id": "S01",
+      "action_title": "Новый вклад до востребования увеличивает NIM на 18% при ставке 11,2%",
+      "main_idea": "Продукт конкурентоспособен и положительно влияет на чистую процентную маржу",
+      "content_blocks": [
+        {
+          "type": "bullet",
+          "text": "Ставка 11,2% находится в TOP-10 по рынку",
+          "citation_ids": [
+            "C1"
+          ]
+        },
+        {
+          "type": "bullet",
+          "text": "Модель фондирования остаётся устойчивой",
+          "citation_ids": [
+            "C2"
+          ]
+        }
+      ],
+      "primary_visual": {
+        "type": "kpi_cards",
+        "title": "Влияние на NIM",
+        "source_artifact": "research_output.json#nim_calculation",
+        "alt_text": "Три KPI-карточки: ставка 11.2%, прирост NIM +18%, позиция в TOP-10"
+      },
+      "speaker_notes": "Акцентировать внимание совета на количественном эффекте и устойчивости фондирования.",
+      "citations": [
+        "C1: CBR Key Rate Report 2026",
+        "C2: Internal funding model v3"
+      ],
+      "layout_hint": "kpi_heavy"
+    }
+  ],
   "narrative_framework_used": "pyramid",
   "clarification_was_used": false,
   "clarification_rounds": 0

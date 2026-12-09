@@ -148,10 +148,11 @@ version: 5.2.1
    - Иначе → шаг 3.
 3. **Шаг 2.1 (через оркестратор)**: Сформировать 1–2 раунда вопросов по `references/clarification-protocol.md`, вернуть `clarification_questions.json` оркестратору, ожидать `clarification_answers.json` от Человека. Прямого контакта synthesist с Человеком нет.
 4. **Обогащение контекста**: При получении ответов обновить внутренний контекст, зафиксировать `clarification_was_used: true` и количество раундов в flight log.
-5. **Анализ структуры**: Выбрать narrative framework (6-Act или Pyramid) согласно аудитории и `document_type`.
+5. **Анализ структуры**: Выбрать narrative framework (6-Act, Pyramid, SCQA или Pitch Deck Classic — см. `references/design-playbook.md`) согласно аудитории и `document_type`. Значение записывается в `narrative_framework_used` (`6-act` / `pyramid` / `hybrid` / `scqa` / `pitch_deck_classic`).
 6. **Генерация артефакта**: Сформировать `deliverable_content` в запрошенном формате с обязательным применением `references/design-playbook.md`.
+6.1. **Структурированные слайды (для презентаций)**: Если `document_type` ∈ {`pitch_deck`, `board_presentation`, `executive_summary`} или `output_format` ∈ {`structured_slides_json`, `python_pptx_script`}: сформировать массив `slides` по схеме `synthesist_output.slides` — каждый слайд с `action_title`, не более одного `primary_visual`, цифры в `content_blocks` — с `citation_ids` на подписанные артефакты, для визуализаций — `alt_text`. Для `python_pptx_script` массив `slides` — источник данных скрипта.
 7. **Визуализации и сноски**: Добавить `visualization_specs`, `citations_index`; каждая цифра — со ссылкой на подписанный `research_output`.
-8. **Санитизация**: Проверить `deliverable_content` перед отдачей (без raw HTML/JS в Marp/PPTX/Typst).
+8. **Санитизация**: Проверить `deliverable_content` перед отдачей (без raw HTML/JS в Marp/PPTX/Typst) через reference-модуль `scripts/sanitize-deliverable.mjs` (`sanitizeDeliverable(content, output_format)`).
 9. **Передача**: Направить `synthesist_output.json` в `hermes-orchestrator` для последующей передачи в `quality-evaluator`.
 
 ## 6. Концептуальные стилистические и дизайнерские правила
@@ -196,10 +197,10 @@ version: 5.2.1
 
 ## Changelog
 
-|| Версия | Дата | Изменения ||
-||--------|------|-----------||
-|| 5.2.1 | 2026-12-05 | Мелкие правки согласованности: правовые перечни заменены на актуальный legal_contour; версия скилла приведена к 5.2.1 ||
-|| 5.1.0 | 2026-12-05 | Добавлен optional clarification flow, Industry Design Playbook, расширенные контракты brief/synthesist_output, action titles, quality criteria ||
+| Версия | Дата | Изменения |
+|--------|------|-----------|
+| 5.2.1 | 2026-12-05 | Мелкие правки согласованности: правовые перечни заменены на актуальный legal_contour; версия скилла приведена к 5.2.1 |
+| 5.1.0 | 2026-12-05 | Добавлен optional clarification flow, Industry Design Playbook, расширенные контракты brief/synthesist_output, action titles, quality criteria |
 | Unreleased | 2026-11-10 | Добавлен раздел «Learned Guardrails»; имя секции унифицировано для AAR |
 | 2.1.0 | 2026-10-18 | Синхронизация с релизом 2.1.0, обновлены контракты |
 | 2.0.0 | 2026-10-17 | Первая версия скилла в составе Hermes Protocol v2 |
