@@ -87,6 +87,12 @@
 - `implementations/telemetry/otel-spans.mjs` — OTLP-эндпоинт (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) и имя сервиса (`OTEL_SERVICE_NAME`) из переменных окружения
 - `scripts/simulate-pipeline.mjs` — OpenTelemetry-этап через `otel-spans.mjs` на каждом из 11 этапов конвейера (no-op без настроенного collectora)
 - `bin/hermes-validate.mjs` и `scripts/validate-json.mjs` — проверка подписи по флагу `require_signed_artifacts` из `schemas/common/policy-config.json` (Constitution v5, §4)
+- Структурированные слайды `slides` в `synthesist_output` (inline-схема, `action_title`, `primary_visual` с `alt_text`, `speaker_notes`) и narrative frameworks `scqa` / `pitch_deck_classic`
+- Reference-модуль санитизации `scripts/sanitize-deliverable.mjs` для `deliverable_content` synthesist
+
+### Fixed
+
+- Битые Markdown-таблицы (`||` → `|`) в changelog скиллов и `design-playbook.md`
 
 ## [4.1.0] - 2026-11-25
 
