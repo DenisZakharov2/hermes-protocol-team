@@ -82,7 +82,7 @@ gh api repos/DenisZakharov2/hermes-protocol-team/commits/main/check-runs \
 - Перед релизом: `npm run validate` должен завершиться без ошибок.
 - Тег: `git tag -a v5.3.0 -m "Hermes Protocol 5.3.0" && git push origin v5.3.0`.
 - Изменения фиксируются в [`CHANGELOG.md`](../CHANGELOG.md).
-- Текущий релиз — [v5.2.1](https://github.com/DenisZakharov2/hermes-protocol-team/releases/tag/v5.2.1) от 2026-12-05. Тег `v5.2.1` указывает на коммит `af6a81a`.
+- Текущий релиз — [v5.3.0](https://github.com/DenisZakharov2/hermes-protocol-team/releases/tag/v5.3.0) от 2026-12-09. Тег `v5.3.0` указывает на коммит `0d2dfe6`.
 - Команда создания тега выше — шаблон для следующего релиза: замените версию в теге и аннотации.
 
 ### 4.1 CodeQL / Actions
