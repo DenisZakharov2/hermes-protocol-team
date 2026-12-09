@@ -1,6 +1,6 @@
 # Design Playbook — Banking & Fintech (research-synthesist)
 
-**Версия:** 5.1.0  
+**Версия:** 5.2.1  
 **Назначение:** Обязательные и рекомендуемые правила формирования презентаций, отчётов и дашбордов для банковской и финансовой аудитории.
 
 ## 1. Narrative Frameworks
@@ -27,6 +27,14 @@
 **Плохо:** «Анализ ставок TOP-10 банков»  
 **Хорошо:** «Ставка 11,2% даёт +18% к чистой марже при текущей модели фондирования»
 
+### 1.4. SCQA (`narrative_framework_used: scqa`)
+
+Для `executive_summary` и коротких board-презентаций: Situation (контекст) → Complication (проблема/изменение) → Question (ключевой вопрос) → Answer (рекомендация + доказательства).
+
+### 1.5. Pitch Deck Classic (`narrative_framework_used: pitch_deck_classic`)
+
+Для `document_type = pitch_deck`: Problem → Solution → Market → Product → Traction / Evidence → Business Model → Team (если релевантно) → Ask / Next Steps.
+
 ## 2. Визуальные стандарты
 
 ### 2.1. Общие правила
@@ -39,15 +47,25 @@
 
 ### 2.2. Приоритетные типы визуализаций
 
-|| Тип | Когда использовать | Примечания ||
-||-----|--------------------|------------||
-|| KPI cards | Ключевые метрики | С трендом ▲/▼ и источником ||
-|| Annotated chart | Тренды, сравнения | Подписывать ключевые точки ||
-|| Risk heatmap | Риски | Вероятность × Влияние, цвет + размер ||
-|| Waterfall | Unit economics, bridge | Чёткие подписи шагов ||
-|| Competitive matrix | Позиционирование | 2 оси + размер пузырька ||
-|| Customer journey | Продуктовые решения | С регуляторными ограничениями ||
-|| Compliance matrix | Юридические аспекты | Чек-лист с статусами ||
+| Тип | Когда использовать | Примечания |
+|-----|--------------------|------------|
+| KPI cards | Ключевые метрики | С трендом ▲/▼ и источником |
+| Annotated chart | Тренды, сравнения | Подписывать ключевые точки |
+| Risk heatmap | Риски | Вероятность × Влияние, цвет + размер |
+| Waterfall | Unit economics, bridge | Чёткие подписи шагов |
+| Competitive matrix | Позиционирование | 2 оси + размер пузырька |
+| Customer journey | Продуктовые решения | С регуляторными ограничениями |
+| Compliance matrix | Юридические аспекты | Чек-лист с статусами |
+| Funnel | Воронки привлечения / конверсии | Чёткие проценты конверсии |
+| Cohort | Retention, LTV | С датой когорты |
+| Tornado | Sensitivity analysis | Для unit-economics |
+| Regulatory timeline | Изменения нормативной базы | Со ссылками на акты |
+
+### 2.2.1. Accessibility (structured slides)
+
+- Каждый `slides[].primary_visual` — с `alt_text`.
+- Для board / investor: `speaker_notes` у слайдов кроме `layout_hint: title_only`.
+- Контраст semantic colors — не ниже WCAG AA.
 
 ### 2.3. Запрещено
 
