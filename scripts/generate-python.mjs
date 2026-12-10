@@ -18,24 +18,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { repoRoot } from './lib/repo-root.mjs';
 
-function findRepoRoot(startDir) {
-  let dir = startDir;
-  while (dir !== path.parse(dir).root) {
-    if (fs.existsSync(path.join(dir, 'package.json'))) {
-      return dir;
-    }
-    dir = path.dirname(dir);
-  }
-  return process.cwd();
-}
-
-const REPO_ROOT = findRepoRoot(__dirname);
+const REPO_ROOT = repoRoot;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const pythonDir = path.join(REPO_ROOT, 'python', 'hermes_protocol');
 const venvPythonPath = path.join(REPO_ROOT, '.venv', 'bin', 'python');

@@ -23,22 +23,9 @@ import addFormats from 'ajv-formats';
 import crypto from 'node:crypto';
 import { computeContentHash } from '../scripts/lib/signed-artifact.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { repoRoot } from '../scripts/lib/repo-root.mjs';
 
-// Find repo root by looking for package.json
-function findRepoRoot(startDir) {
-  let dir = startDir;
-  while (dir !== path.parse(dir).root) {
-    if (fs.existsSync(path.join(dir, 'package.json'))) {
-      return dir;
-    }
-    dir = path.dirname(dir);
-  }
-  return process.cwd();
-}
-
-const REPO_ROOT = findRepoRoot(__dirname);
+const REPO_ROOT = repoRoot;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const examplesDir = path.join(REPO_ROOT, 'examples');
 
@@ -1188,7 +1175,7 @@ async function main() {
   const filteredArgs = args.filter((arg, index) => {
     if (arg === '--json') return false;
     if (arg === '--schema') return false;
-    if (index === schemaFlagIndex + 1) return false;
+    if (schemaFlagIndex !== -1 && index === schemaFlagIndex + 1) return false;
     return true;
   });
 
