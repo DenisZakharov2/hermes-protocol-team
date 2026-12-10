@@ -1,7 +1,7 @@
 # Справочник по агентам Hermes Protocol — роли, контракты, границы
 
 > Источник: папка `skills/` (файлы `SKILL.md` каждого агента) и `Hermes_Protocol_Constitution.md`.  
-> Версия: 5.3.0.
+> Версия: 5.4.0.
 
 ## 1. hermes-orchestrator — агент-оркестратор (руководитель DAG)
 

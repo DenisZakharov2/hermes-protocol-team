@@ -1,7 +1,7 @@
 ---
 name: business-analyst
 description: "Ведущий бизнес- и системный аналитик в области финансов"
-version: 5.3.0
+version: 5.4.0
 ---
 
 # Business Analyst Agent skill (business-analyst)

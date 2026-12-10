@@ -1,7 +1,7 @@
 ---
 name: multi-source-researcher
 description: "Исследователь и сборщик первичных данных из интернет-источников"
-version: 5.3.0
+version: 5.4.0
 ---
 
 # Research Specialist Worker skill (multi-source-researcher)

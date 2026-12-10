@@ -1,6 +1,6 @@
 [project]
 name = "hermes-protocol"
-version = "5.3.1"
+version = "5.4.0"
 description = "Hermes Protocol Python Models - Auto-generated from JSON schemas"
 readme = "README.md"
 requires-python = ">=3.11"

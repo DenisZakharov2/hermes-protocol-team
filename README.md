@@ -4,13 +4,13 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Validation](https://github.com/DenisZakharov2/hermes-protocol-team/actions/workflows/validate.yml/badge.svg)
 
-> **Статус:** версия 5.3.1 — действующая
+> **Статус:** версия 5.4.0 — действующая
 >
 > **Лицензия:** MIT
 >
 > **Целевая юрисдикция:** конфигурируется через `jurisdiction_profile` (по умолчанию — Российская Федерация, банковская и финансовая сфера)
 >
-> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.3.1**
+> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.4.0**
 
 ## Новые возможности v5.3.1
 

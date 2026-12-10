@@ -16,5 +16,5 @@
   "actionable_fixes": [
     "MEDIUM (BRD_DISCLOSURE_DETAIL): уточнить classic_brd.functional_requirements[1] — требование о раскрытии приветственной ставки и МГС не фиксирует равный размер шрифта; добавить acceptance-критерий равного размера шрифта и ссылку на макет карточки."
   ],
-  "schema_version": "5.3.0"
+  "schema_version": "5.4.0"
 }

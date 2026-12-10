@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://hermes-protocol.example/schemas/precedent.schema.json#v5.3.0",
+  "$id": "https://hermes-protocol.example/schemas/precedent.schema.json#v5.4.0",
   "title": "precedent",
   "description": "Версионированный прецедент для cases/ и domain_knowledge/. Требует human approval для повышения уровня доверия.",
   "type": "object",
