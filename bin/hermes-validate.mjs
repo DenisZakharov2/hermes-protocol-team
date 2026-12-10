@@ -194,7 +194,7 @@ function isForbiddenIpv6(ip) {
 }
 
 function isAllowedSourceHost(host) {
-  return Array.from(SOURCE_ALLOWLIST).some(
+  return [...SOURCE_ALLOWLIST].some(
     (allowed) => host === allowed || host.endsWith(`.${allowed}`)
   );
 }
@@ -216,18 +216,20 @@ const schemaFiles = fs
 
 // Регистрируем все схемы под своим $id (без фрагмента версии) и legacy URN,
 // чтобы кросс-схемные $ref (urn:...) резолвились при компиляции каждого валидатора.
+const schemaCache = new Map();
 for (const schemaFile of schemaFiles) {
   const schema = JSON.parse(fs.readFileSync(path.join(schemasDir, schemaFile), 'utf8'));
   if (schema.$id) {
     ajv.addSchema(schema, schema.$id.split('#')[0]);
   }
   ajv.addSchema(schema, `urn:hermes-protocol:schemas:${schemaFile}`);
+  schemaCache.set(schemaFile, schema);
 }
 
 const validators = new Map();
 for (const schemaFile of schemaFiles) {
+  const schema = schemaCache.get(schemaFile);
   const base = schemaFile.replace('.schema.json', '');
-  const schema = JSON.parse(fs.readFileSync(path.join(schemasDir, schemaFile), 'utf8'));
   const schemaId = schema.$id || `urn:hermes-protocol:schemas:${schemaFile}`;
   const validator = ajv.getSchema(schemaId);
   if (!validator) {

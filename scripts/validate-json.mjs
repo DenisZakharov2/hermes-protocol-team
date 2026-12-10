@@ -69,6 +69,7 @@ const contractSchemaFiles = [
   'signed_artifact.schema.json',
 ];
 
+const schemaCache = new Map();
 for (const schemaFile of contractSchemaFiles) {
   const schemaPath = path.join(schemasDir, schemaFile);
   const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
@@ -80,6 +81,7 @@ for (const schemaFile of contractSchemaFiles) {
   // Register under legacy URN for backward compatibility
   const urnId = `urn:hermes-protocol:schemas:${schemaFile}`;
   ajv.addSchema(schema, urnId);
+  schemaCache.set(schemaFile, schema);
 }
 
 // Единственный нормативный источник весов качества. definitions.schema.json
@@ -328,7 +330,7 @@ function isForbiddenIpv6(ip) {
 }
 
 function isAllowedSourceHost(host) {
-  return Array.from(SOURCE_ALLOWLIST).some(
+  return [...SOURCE_ALLOWLIST].some(
     (allowed) => host === allowed || host.endsWith(`.${allowed}`)
   );
 }
@@ -1301,8 +1303,8 @@ const schemaFiles = fs
 
 const validators = new Map();
 for (const schemaFile of schemaFiles) {
+  const schema = schemaCache.get(schemaFile);
   const base = schemaFile.replace('.schema.json', '');
-  const schema = JSON.parse(fs.readFileSync(path.join(schemasDir, schemaFile), 'utf8'));
   // Get validator using the schema's $id (pre-registered)
   const schemaId = schema.$id || `urn:hermes-protocol:schemas:${schemaFile}`;
   const validator = ajv.getSchema(schemaId);
