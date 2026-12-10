@@ -4,13 +4,13 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Validation](https://github.com/DenisZakharov2/hermes-protocol-team/actions/workflows/validate.yml/badge.svg)
 
-> **Статус:** версия 5.3.0 — действующая
+> **Статус:** версия 5.3.1 — действующая
 >
 > **Лицензия:** MIT
 >
 > **Целевая юрисдикция:** конфигурируется через `jurisdiction_profile` (по умолчанию — Российская Федерация, банковская и финансовая сфера)
 >
-> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.3.0**
+> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.3.1**
 
 ## Новые возможности v5.3.0
 
@@ -18,6 +18,11 @@
 - **Актуализация правового контура (legal_contour)** — перед началом выполнения любой задачи обязательная предварительная проверка актуальности правового контура через `multi-source-researcher` и `legal-compliance-counsel`; переход к `PLAN_APPROVAL` блокируется до подтверждения контура.
 - **Уточнение ожиданий заказчика** — перед синтезом презентации или отчёта система задаёт уточняющие вопросы и учитывает ответы.
 - **Безопасность готового документа** — `deliverable_content` автоматически очищается от сырого HTML/JS (script-теги, обработчики событий, опасные URI) перед передачей дальше по конвейеру.
+
+## Новые возможности v5.3.1
+
+- **Исправление CLI валидатора** — без флага `--schema` путь к файлу больше не вырезается из аргументов; `hermes-validate examples/foo.example.json` работает как документировано в TECHNICAL_README. Добавлен регрессионный тест `tests/unit/cli-validate.test.mjs`.
+- **Дедукция `findRepoRoot`** — удалён дублированный код поиска корня репозитория из 8 скриптов, заменён на единый импорт из `scripts/lib/repo-root.mjs` (−121 строка копипасты).
 
 ---
 
