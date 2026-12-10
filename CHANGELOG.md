@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.3.1] - 2026-12-10
+
+### Fixed
+- `bin/hermes-validate.mjs` CLI: без флага `--schema` путь к файлу вырезался из аргументов и валидатор уходил читать stdin (документированный способ использования в TECHNICAL_README не работал). Добавлен регрессионный тест `tests/unit/cli-validate.test.mjs`.
+
+### Refactor
+- Убран дублированный `findRepoRoot()` из 8 скриптов (bin + 7 в `scripts/`), заменён на импорт `repoRoot` из `scripts/lib/repo-root.mjs`. Удалено ~120 строк копипасты, неиспользуемый импорт `fileURLToPath` убран.
+
 ## [5.3.0] - 2026-12-09
 
 ### Added
