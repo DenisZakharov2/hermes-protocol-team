@@ -12,6 +12,7 @@ import {
   evaluationReportInvariantErrors,
   executionPlanInvariantErrors,
   flightLogInvariantErrors,
+  agentManifestInvariantErrors,
   legalComplianceInvariantErrors,
   productStrategyInvariantErrors,
   researchOutputInvariantErrors,
@@ -248,6 +249,34 @@ describe('executionPlanInvariantErrors', () => {
     expect(errors).toEqual([]);
   });
 
+  it('per-stage model/provider на разных этапах → без ошибок', () => {
+    const orch = {
+      stage_gate_history: [
+        { stage_code: 'FINAL_GATE', stage: 10, human_verdict: 'APPROVED', approved_by_human: true },
+      ],
+    };
+    const good = validPlan();
+    const research = good.stages.find((s) => s.stage_code === 'RESEARCH');
+    research.provider = 'openrouter';
+    research.model = 'google/gemini-3-flash-preview';
+    good.stages.find((s) => s.stage_code === 'QUALITY_AUDIT').model = 'gpt-5';
+    expect(executionPlanInvariantErrors(good, {}, orch)).toEqual([]);
+  });
+
+  it('пробельный model этапа → ошибка trim', () => {
+    const bad = validPlan();
+    bad.stages.find((s) => s.stage_code === 'RESEARCH').model = '   ';
+    const errors = executionPlanInvariantErrors(bad, {}, {});
+    expect(errors.some((e) => e.includes('RESEARCH.model must be non-empty after trim'))).toBe(true);
+  });
+
+  it('пробельный provider этапа → ошибка trim', () => {
+    const bad = validPlan();
+    bad.stages.find((s) => s.stage_code === 'LEGAL_CONCEPT').provider = ' ';
+    const errors = executionPlanInvariantErrors(bad, {}, {});
+    expect(errors.some((e) => e.includes('LEGAL_CONCEPT.provider must be non-empty after trim'))).toBe(true);
+  });
+
   it('REJECTED после финального APPROVED вステージ_gate_history → ошибка', () => {
     const bad = validPlan();
     const errors = orchestrationOutputInvariantErrors({
@@ -358,6 +387,58 @@ describe('flightLogInvariantErrors', () => {
       ],
     };
     expect(flightLogInvariantErrors(good, {}, {})).toEqual([]);
+  });
+
+  it('provider/model записей: валидные значения → без ошибок', () => {
+    const good = {
+      ...base,
+      entries: [{ ...entry('PHASE_START', 0), model: 'gpt-4o', provider: 'openai' }],
+    };
+    expect(flightLogInvariantErrors(good, {}, {})).toEqual([]);
+  });
+
+  it('пробельный provider записи → ошибка trim', () => {
+    const bad = {
+      ...base,
+      entries: [{ ...entry('PHASE_START', 0), model: 'gpt-4o', provider: '  ' }],
+    };
+    const errors = flightLogInvariantErrors(bad, {}, {});
+    expect(errors.some((e) => e.includes('entries[0].provider must be non-empty after trim'))).toBe(true);
+  });
+
+  it('пробельный model записи → ошибка trim', () => {
+    const bad = {
+      ...base,
+      entries: [{ ...entry('PHASE_START', 0), model: ' ' }],
+    };
+    const errors = flightLogInvariantErrors(bad, {}, {});
+    expect(errors.some((e) => e.includes('entries[0].model must be non-empty after trim'))).toBe(true);
+  });
+});
+
+// ── agentManifestInvariantErrors ─────────────────────────────────────────────
+
+describe('agentManifestInvariantErrors', () => {
+  it('без model/provider → без ошибок (наследуется от рантайма)', () => {
+    expect(agentManifestInvariantErrors({ agent_id: 'researcher' })).toEqual([]);
+  });
+
+  it('валидные model+provider → без ошибок', () => {
+    expect(agentManifestInvariantErrors({ model: 'claude-opus-4.6', provider: 'anthropic' })).toEqual([]);
+  });
+
+  it('только provider → без ошибок (модель по умолчанию провайдера)', () => {
+    expect(agentManifestInvariantErrors({ provider: 'openrouter' })).toEqual([]);
+  });
+
+  it('пробельный model → ошибка trim', () => {
+    const errors = agentManifestInvariantErrors({ model: '   ' });
+    expect(errors).toEqual(['model must be non-empty after trim']);
+  });
+
+  it('пробельный provider → ошибка trim', () => {
+    const errors = agentManifestInvariantErrors({ provider: ' ' });
+    expect(errors).toEqual(['provider must be non-empty after trim']);
   });
 });
 

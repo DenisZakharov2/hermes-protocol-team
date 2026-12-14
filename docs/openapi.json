@@ -410,6 +410,16 @@
                 "owner_agent": {
                   "$ref": "#/components/schemas/AgentId"
                 },
+                "model": {
+                  "type": "string",
+                  "description": "Override LLM-модели для этого этапа: приоритет над `model` из манифеста агента (owner_agent) и над глобальной delegation-моделью рантайма. Опционально; допустим только model без provider (модель у наследуемого провайдера).",
+                  "minLength": 1
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Override провайдера инференса для этого этапа: приоритет над `provider` из манифеста агента (owner_agent) и над глобальным delegation-провайдером рантайма. Опционально; допустим только provider без model (модель по умолчанию провайдера).",
+                  "minLength": 1
+                },
                 "inputs": {
                   "type": "array",
                   "items": {

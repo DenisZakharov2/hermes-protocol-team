@@ -383,6 +383,16 @@ function executionPlanInvariantErrors(data, validators, orchestrationOutput) {
     }
   }
 
+  // Check per-stage model/provider routing overrides: схема гарантирует
+  // minLength: 1, но строка из пробелов проходит схему — инвариант режет trim().
+  for (const stage of stages) {
+    for (const field of ['model', 'provider']) {
+      if (stage[field] !== undefined && (typeof stage[field] !== 'string' || !stage[field].trim())) {
+        errors.push(`${stage.stage_code}.${field} must be non-empty after trim`);
+      }
+    }
+  }
+
   // Check plan-level approval flag consistency
   if (
     data.approval &&
@@ -1147,8 +1157,28 @@ function flightLogInvariantErrors(data, validators, orchestrationOutput) {
         errors.push(`entries[${index}].legal_check_as_of "${entry.legal_check_as_of}" is not a valid date`);
       }
     }
+    // model обязателен по схеме, provider опционален; оба — непустые после trim()
+    if (entry.model !== undefined && (typeof entry.model !== 'string' || !entry.model.trim())) {
+      errors.push(`entries[${index}].model must be non-empty after trim`);
+    }
+    if (entry.provider !== undefined && (typeof entry.provider !== 'string' || !entry.provider.trim())) {
+      errors.push(`entries[${index}].provider must be non-empty after trim`);
+    }
   });
 
+  return errors;
+}
+
+// Per-agent model/provider routing (agent_manifest): декларация маршрута
+// исполнения агента. Схема гарантирует minLength: 1, инвариант режет
+// строки из пробелов и не-строки (defense-in-depth, как в risk-blank-mitigation).
+function agentManifestInvariantErrors(data) {
+  const errors = [];
+  for (const field of ['model', 'provider']) {
+    if (data?.[field] !== undefined && (typeof data[field] !== 'string' || !data[field].trim())) {
+      errors.push(`${field} must be non-empty after trim`);
+    }
+  }
   return errors;
 }
 
@@ -1294,6 +1324,7 @@ const invariantChecks = {
   regulatory_checklist: regulatoryChecklistInvariantErrors,
   flight_log: flightLogInvariantErrors,
   signed_artifact: signedArtifactInvariantErrors,
+  agent_manifest: agentManifestInvariantErrors,
 };
 
 const schemaFiles = fs
@@ -1915,6 +1946,7 @@ export {
   researchOutputInvariantErrors,
   projectAarInvariantErrors,
   flightLogInvariantErrors,
+  agentManifestInvariantErrors,
   isAllowedSourceHost,
   isForbiddenIpv4,
   isForbiddenIpv6,

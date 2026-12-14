@@ -202,6 +202,21 @@ version: 5.4.0
 
 Источник истины: `schemas/execution_plan.schema.json` → `definitions.MandatoryPipeline.const`.
 
+### 6.2. Маршрутизация моделей и провайдеров по агентам и этапам
+
+Разным воркерам можно назначать разные LLM-модели и провайдеров инференса. Протокол задаёт назначение декларативно, рантайм Hermes Agent его исполняет:
+
+- **Дефолт агента** — опциональные поля `model` и `provider` в `agent_manifest` внешнего агента (схема `schemas/agent_manifest.schema.json`). Для штатных агентов команды манифестов нет, поэтому их маршрут задаётся на уровне этапа (ниже).
+- **Override этапа** — опциональные поля `model` и `provider` в `execution_plan.json` на конкретном этапе (схема `schemas/execution_plan.schema.json`). Пример: `RESEARCH` у `multi-source-researcher` на дешёвой быстрой модели, `LEGAL_*` у `legal-compliance-counsel` на сильной модели другого провайдера, `QUALITY_AUDIT` — только `model` (провайдер наследуется).
+
+Приоритет разрешения пары (model, provider) каждого этапа — от специфичного к общему:
+
+1. `model` / `provider` этапа в `execution_plan.json`;
+2. `model` / `provider` из `agent_manifest` агента-владельца этапа;
+3. глобальные delegation-настройки рантайма (`delegation.model` / `delegation.provider` в `config.yaml` Hermes Agent) и модель родительской сессии.
+
+Поля независимы: допустим только `provider` (модель по умолчанию провайдера) и только `model` (модель у наследуемого провайдера). Перед запуском этапа оркестратор разрешает эффективную пару по приоритету выше и выбирает соответствующий маршрут рантайма: при стандартном `delegate_task` пин один на всех детей, поэтому per-agent маршруты требуют delegation-стратегии Hermes Agent (`advanced-delegation`: именованные роуты `model_map` или профили `profile_routes`) либо отдельных профилей. Если маршрут недоступен (нет ключа, провайдер не сконфигурирован) — явная ошибка запуска этапа и эскалация, а не молчаливая замена модели. Фактические `model` и `provider` исполнения фиксируются в `flight_log` каждой записи и дублируются в `execution_metrics.stage_metrics[]` (§11).
+
 ## 7. Ведение бортового журнала и фиксация действий
 
 1. Агент `hermes-orchestrator` обязан непрерывно и автономно вести собственный бортовой журнал `hermes_flight_log.json` по каждому проекту.
@@ -322,7 +337,7 @@ version: 5.4.0
 
 1. **Формирование `execution_metrics.json`**: по завершении проекта (или по запросу) оркестратор формирует файл `execution_metrics.json` рядом с `hermes_flight_log.json` (схема `schemas/execution_metrics.schema.json`).
 2. **Обязательные поля**: `project_id`, `started_at`, `stage_metrics` (массив).
-3. **Поля этапа в `stage_metrics[]`**: `stage_code`, `agent_id`, `duration_ms`, `status` (`SUCCESS | FAILED | ESCALATED | SKIPPED | RETRY`), опционально `token_usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`, `cached_tokens`), `cost_usd`, `retry_count`, `error_code`.
+3. **Поля этапа в `stage_metrics[]`**: `stage_code`, `agent_id`, `duration_ms`, `status` (`SUCCESS | FAILED | ESCALATED | SKIPPED | RETRY`), опционально `token_usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`, `cached_tokens`), `cost_usd`, `retry_count`, `error_code`, `model`, `provider` (фактический маршрут исполнения этапа, см. §6.2).
 4. **Итоговые поля проекта**: `finished_at`, `total_tokens`, `total_cost_usd`, `overall_quality_score` (0–100), `human_approval_count`, `schema_version`.
 5. **Связь с `flight_log`**: поля `duration_ms`, `tokens_used`, `model` из `hermes_flight_log.json` (раздел 7.1) duplicates-feed в `execution_metrics` на уровне этапа.
 6. **OpenTelemetry spans**: при настроенном OpenTelemetry создавать span для каждого этапа конвейера.

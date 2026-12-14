@@ -23,6 +23,8 @@
       "stage_code": "RESEARCH",
       "name": "Market research",
       "owner_agent": "multi-source-researcher",
+      "provider": "openrouter",
+      "model": "google/gemini-3-flash-preview",
       "inputs": [
         "research_task.json",
         "research_plan.json"
@@ -62,6 +64,8 @@
       "stage_code": "LEGAL_CONCEPT",
       "name": "Legal Check-in: Concept",
       "owner_agent": "legal-compliance-counsel",
+      "provider": "anthropic",
+      "model": "claude-opus-4.6",
       "inputs": [
         "legal_review_request.json",
         "product_strategy.json"
@@ -158,6 +162,7 @@
       "stage_code": "QUALITY_AUDIT",
       "name": "Quality audit",
       "owner_agent": "quality-evaluator",
+      "model": "gpt-5",
       "inputs": [
         "eval_request.json",
         "final_package"
