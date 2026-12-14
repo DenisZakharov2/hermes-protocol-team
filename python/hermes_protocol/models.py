@@ -12,7 +12,7 @@ from datetime import date
 class HermesBase(RootModel[Any]):
     root: Any
 class SchemaVersion(RootModel[str]):
-    root: Annotated[str, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')]
+    root: Annotated[str, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')]
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
     """
@@ -280,7 +280,7 @@ class ExecutionRequest(BaseModel):
     domain_context: DomainContext
     output_requirements: OutputRequirements
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -378,7 +378,7 @@ class ExecutionPlan(BaseModel):
     stages: Annotated[list[Stage], Field(min_length=1)]
     approval: Approval
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -437,7 +437,7 @@ class OrchestrationOutput(BaseModel):
     final_package: FinalPackage | None = None
     project_aar: ArtifactRef | None = None
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -479,7 +479,7 @@ class ProjectAar(BaseModel):
     Относительный путь к эпизодической памяти проекта: cases/{project_id}/. ProjectId — UPPER_SNAKE_CASE.
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -511,7 +511,7 @@ class ItLandscape(BaseModel):
     """
     systems: list[System]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -552,7 +552,7 @@ class ResearchTask(BaseModel):
     required_entities: list[str]
     out_of_scope: list[str]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -593,7 +593,7 @@ class ResearchPlan(BaseModel):
     """
     subqueries: list[Subquery]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -690,7 +690,7 @@ class ResearchOutput(BaseModel):
     Каталог источников. source_id уникальны; quantifiable_metrics[].source_id обязан ссылаться на один из них; минимум один источник — первичный (illustrative: false).
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -740,7 +740,7 @@ class ProductBrief(BaseModel):
     bank_context: BankContext
     market_data: ArtifactRef
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -949,7 +949,7 @@ class ProductStrategy(BaseModel):
     Приоритизация RICE с явными компонентами; score вычисляется из них, а не задаётся произвольно.
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -992,7 +992,7 @@ class BaInputContract(BaseModel):
     it_landscape: ArtifactRef
     output_format: OutputFormat
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1065,7 +1065,7 @@ class BusinessRequirements(BaseModel):
     agile_backlog: list[AgileBacklogItem]
     regulatory_nfr: RegulatoryNfr
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1110,7 +1110,7 @@ class RegulatoryChecklist(BaseModel):
     """
     legal_contour: LegalContour
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1135,7 +1135,7 @@ class LegalReviewRequest(BaseModel):
     target_audience: str
     jurisdiction: str
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1205,7 +1205,7 @@ class LegalComplianceReport(BaseModel):
     compliance_audit: Annotated[list[ComplianceAuditItem], Field(min_length=1)]
     contract_disclaimers_required: list[str]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1325,7 +1325,7 @@ class BriefSchema(BaseModel):
     Ссылка на clarification_answers.json, если уточнение уже пройдено
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1506,7 +1506,7 @@ class SynthesistOutput(BaseModel):
     Количество раундов уточнения ожиданий заказчика
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы артефакта
@@ -1571,7 +1571,7 @@ class ClarificationQuestions(BaseModel):
     """
     rounds: Annotated[list[Round], Field(max_length=2, min_length=1)]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы уточняющих вопросов
@@ -1619,7 +1619,7 @@ class ClarificationAnswers(BaseModel):
     Список ответов на уточняющие вопросы
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы ответов на уточнения
@@ -1675,7 +1675,7 @@ class EvalRequest(BaseModel):
     Порог качества (0-100). Поле контракта: 85 — типовой пример значения, а не жёстко зашитый порог.
     """
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1745,7 +1745,7 @@ class EvaluationReport(BaseModel):
     """
     actionable_fixes: list[str]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1781,7 +1781,7 @@ class AgentTuningLog(BaseModel):
     """
     entries: list[Entry]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
@@ -1847,7 +1847,7 @@ class FlightLog(BaseModel):
     """
     entries: list[Entry]
     schema_version: Annotated[
-        str | None, Field(examples=['5.4.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
+        str | None, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')
     ] = None
     """
     Версия схемы, по которой валидирован артефакт (semver MAJOR.MINOR.PATCH)
