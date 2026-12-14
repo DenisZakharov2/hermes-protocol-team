@@ -20,6 +20,7 @@ import * as yaml from 'js-yaml';
 import { repoRoot } from './lib/repo-root.mjs';
 
 const REPO_ROOT = repoRoot;
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const outputDir = path.join(REPO_ROOT, 'docs');
 
@@ -212,7 +213,7 @@ function generateOpenAPISpec() {
     openapi: '3.0.3',
     info: {
       title: 'Hermes Protocol API',
-      version: '4.2.0',
+      version: pkgVersion,
       description: `
 Hermes Protocol — Multi-Agent AI System for Banking/Fintech Projects.
 

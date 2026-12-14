@@ -274,6 +274,16 @@ const textUpdates = [
     replacement: `- Тег: \`git tag -a v${newVersion} -m "Hermes Protocol ${newVersion}" && git push origin v${newVersion}\`.`
   },
   {
+    file: 'docs/MAINTAINERS.md',
+    pattern: /- Текущий релиз — \[v\d+\.\d+\.\d+\]\(https:\/\/github\.com\/DenisZakharov2\/hermes-protocol-team\/releases\/tag\/v\d+\.\d+\.\d+\) от \d{4}-\d{2}-\d{2}\./,
+    replacement: `- Текущий релиз — [v${newVersion}](https://github.com/DenisZakharov2/hermes-protocol-team/releases/tag/v${newVersion}) от ${new Date().toISOString().slice(0, 10)}.`
+  },
+  {
+    file: 'docs/MAINTAINERS.md',
+    pattern: /Тег `v\d+\.\d+\.\d+` указывает на коммит `[0-9a-f]+`\./,
+    replacement: () => `Тег \`v${newVersion}\` указывает на коммит \`${execSync('git rev-parse --short HEAD').toString().trim()}\`.`
+  },
+  {
     file: 'schemas/common/definitions.schema.json',
     pattern: /("examples":\s*\[\s*)"[\d.]+"/,
     replacement: `$1"${newVersion}"`

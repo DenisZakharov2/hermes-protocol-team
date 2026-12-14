@@ -8,11 +8,18 @@
 import crypto from 'node:crypto';
 
 /**
- * Deterministic JSON stringify (sorted keys) — lightweight canonical form.
- * Sufficient for content-hash purposes; production may swap in RFC 8785 (JCS).
+ * Deterministic JSON stringify — recursively sorted keys, stable canonical form.
+ * Production may swap in RFC 8785 (JCS).
  */
 export function canonicalizeJson(obj) {
-  return JSON.stringify(obj, Object.keys(obj).sort());
+  if (obj === null || typeof obj !== 'object') {
+    return JSON.stringify(obj);
+  }
+  if (Array.isArray(obj)) {
+    return `[${obj.map(canonicalizeJson).join(',')}]`;
+  }
+  const keys = Object.keys(obj).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalizeJson(obj[key])}`).join(',')}}`;
 }
 
 /**

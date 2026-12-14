@@ -37,10 +37,11 @@ const FILES_TO_UPDATE = [
 // schema_version fields and skills/*/references/** headers are synchronized
 // by dedicated sections of the script and logged separately; they are not
 // included in the updated-files count below.
-// Patch bump (same minor): SECURITY.md not changed = 19 updated
-// Minor/major bump: SECURITY.md changed = 20 updated
-const PATCH_BUMP_UPDATED = FILES_TO_UPDATE.length; // 19
-const MINOR_MAJOR_BUMP_UPDATED = FILES_TO_UPDATE.length + 1; // 20
+// docs/MAINTAINERS.md matches several patterns and is counted once per pattern.
+// Patch bump (same minor): SECURITY.md not changed = 21 updated
+// Minor/major bump: SECURITY.md changed = 22 updated
+const PATCH_BUMP_UPDATED = FILES_TO_UPDATE.length + 2; // 21
+const MINOR_MAJOR_BUMP_UPDATED = FILES_TO_UPDATE.length + 3; // 22
 
 function runSyncVersion(cwd, newVersion) {
   const scriptPath = path.join(cwd, 'scripts/sync-version.mjs');
