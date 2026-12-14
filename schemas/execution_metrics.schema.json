@@ -74,6 +74,16 @@
           "error_code": {
             "type": "string",
             "description": "Код ошибки при статусе FAILED/ESCALATED."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Фактическая LLM-модель, выполнившая этап (дублируется из flight_log; опционально)."
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Фактический провайдер инференса этапа (дублируется из flight_log; опционально)."
           }
         }
       },

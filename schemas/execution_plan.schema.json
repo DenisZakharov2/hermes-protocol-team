@@ -176,6 +176,16 @@
           "owner_agent": {
             "$ref": "urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/AgentId"
           },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Override LLM-модели для этого этапа: приоритет над `model` из манифеста агента (owner_agent) и над глобальной delegation-моделью рантайма. Опционально; допустим только model без provider (модель у наследуемого провайдера)."
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Override провайдера инференса для этого этапа: приоритет над `provider` из манифеста агента (owner_agent) и над глобальным delegation-провайдером рантайма. Опционально; допустим только provider без model (модель по умолчанию провайдера)."
+          },
           "inputs": {
             "type": "array",
             "items": {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Per-agent/per-stage маршрутизация моделей и провайдеров: опциональные поля `model`/`provider` в `agent_manifest` (дефолт агента), в этапах `execution_plan` (override этапа) и фактические `provider` (+ `model`) в `flight_log`/`execution_metrics.stage_metrics[]` для аудита маршрута. Приоритет: этап → манифест агента → delegation рантайма → родительская сессия; поля независимы (допустимы по отдельности). Валидатор отклоняет пустые/пробельные значения (trim-инварианты), добавлены негативные фикстуры и unit-тесты; правила разрешения маршрута — `hermes-orchestrator` SKILL §6.2, руководство — `docs/02-team-guide.md` §10.
+
 ## [5.4.0] - 2026-12-10
 
 ### Chore
@@ -109,7 +115,7 @@
 
 Все значимые изменения проекта документируются в этом файле. Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версионирование — [Semantic Versioning](https://semver.org/lang/ru/).
 
-## [Unreleased]
+## [Unreleased — архив эпохи 4.2.0]
 
 ### Added
 

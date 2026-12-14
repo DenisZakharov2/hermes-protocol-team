@@ -108,6 +108,11 @@
             "minLength": 1,
             "description": "Идентификатор модели (например, gpt-4o, claude-3.5-sonnet)."
           },
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Идентификатор провайдера инференса, на котором фактически выполнена операция (например, openrouter, anthropic, nous). Опционально; фиксируется для аудита назначенного в execution_plan/agent_manifest маршрута модель/провайдер."
+          },
           "retry_reason": {
             "type": "string",
             "enum": [

@@ -308,6 +308,16 @@
       "schema": "execution_request",
       "expectedSchemaErrorPattern": "must NOT have duplicate items",
       "description": "output_requirements.target_artifacts не должен содержать дубликаты (uniqueItems)"
+    },
+    "plan-model-blank.json": {
+      "schema": "execution_plan",
+      "expectedErrorPattern": "RESEARCH\\.model must be non-empty after trim",
+      "description": "Пробельный model в этапе RESEARCH: minLength схемы проходит, trim-инвариант отклоняет routing override"
+    },
+    "agent-manifest-provider-blank.json": {
+      "schema": "agent_manifest",
+      "expectedErrorPattern": "provider must be non-empty after trim",
+      "description": "Пробельный provider в манифесте агента: minLength схемы проходит, trim-инвариант отклоняет"
     }
   }
 }

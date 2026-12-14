@@ -312,6 +312,14 @@ class Stage(BaseModel):
     stage_code: Any
     name: str
     owner_agent: AgentId
+    model: Annotated[str | None, Field(min_length=1)] = None
+    """
+    Override LLM-модели для этого этапа: приоритет над `model` из манифеста агента (owner_agent) и над глобальной delegation-моделью рантайма. Опционально; допустим только model без provider (модель у наследуемого провайдера).
+    """
+    provider: Annotated[str | None, Field(min_length=1)] = None
+    """
+    Override провайдера инференса для этого этапа: приоритет над `provider` из манифеста агента (owner_agent) и над глобальным delegation-провайдером рантайма. Опционально; допустим только provider без model (модель по умолчанию провайдера).
+    """
     inputs: list[str]
     outputs: list[str]
     depends_on: list[Any]

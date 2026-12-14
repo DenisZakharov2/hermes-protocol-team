@@ -24,6 +24,8 @@
   ],
   "max_tokens_per_call": 8000,
   "timeout_seconds": 180,
+  "model": "anthropic/claude-opus-4.6",
+  "provider": "anthropic",
   "author": "Hermes Protocol team",
   "license": "MIT",
   "homepage": "https://github.com/DenisZakharov2/hermes-protocol-team",

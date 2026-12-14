@@ -15,7 +15,9 @@
       },
       "cost_usd": 0.006,
       "status": "SUCCESS",
-      "retry_count": 0
+      "retry_count": 0,
+      "model": "google/gemini-3-flash-preview",
+      "provider": "openrouter"
     },
     {
       "stage_code": "QUALITY_AUDIT",

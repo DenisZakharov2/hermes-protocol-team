@@ -197,6 +197,33 @@
 
 ---
 
+## 10. Разные модели и провайдеры для разных агентов
+
+Каждому воркеру можно назначить свою LLM-модель и провайдера. Назначение только декларативное (протокол), исполнение — рантайм Hermes Agent.
+
+**Где задавать:**
+
+- **На уровне этапа** (для всех агентов команды, включая штатных) — поля `model` и `provider` этапа в `execution_plan.json`:
+
+  ```json
+  {
+    "stage_code": "RESEARCH",
+    "owner_agent": "multi-source-researcher",
+    "provider": "openrouter",
+    "model": "google/gemini-3-flash-preview"
+  }
+  ```
+
+- **На уровне агента** — поля `model` и `provider` в `agent_manifest` внешнего агента (дефолт для всех его этапов; у штатных агентов манифестов нет).
+
+**Приоритет разрешения:** этап в `execution_plan` → манифест агента → глобальные `delegation.model` / `delegation.provider` рантайма → модель родительской сессии. Поля независимы: можно задать только `provider` (модель провайдера по умолчанию) или только `model` (на наследуемом провайдере). Пустые/пробельные значения отклоняются валидатором.
+
+**Привязка к рантайму Hermes Agent:** стандартный `delegate_task` умеет один глобальный пин `delegation.model`/`delegation.provider` на всех детей, поэтому разные модели по воркерам требуют delegation-стратегии `advanced-delegation` (именованные роуты `model_map` вида fast/deep или `profile_routes` — отдельный профиль Hermes на роль) либо отдельных профилей. Недоступный маршрут — явная ошибка запуска этапа, а не молчаливая подмена модели. Фактические `model`/`provider` фиксируются в `flight_log` и `execution_metrics.stage_metrics[]`.
+
+Правила маршрутизации оркестратора: `skills/hermes-orchestrator/SKILL.md` §6.2. Примеры: `examples/execution_plan.example.json`, `examples/agent_manifest.example.json`.
+
+---
+
 ### Pipeline Stages (Bilingual EN/RU)
 
 <!-- BEGIN GENERATED: pipeline-stages-bilingual -->
