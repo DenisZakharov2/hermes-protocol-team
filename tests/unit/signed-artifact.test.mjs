@@ -40,6 +40,16 @@ describe('signed-artifact (v5.0.0 provenance)', () => {
     expect(result.trust_level).toBe('agent-produced');
   });
 
+  it('detects nested artifact tampering (hash mismatch)', () => {
+    const artifact = { project_id: 'TEST', meta: { revision: 1 } };
+    const signed = createSignedArtifact(artifact, 'research_output', 'hermes-orchestrator', keys.privateKey, 'test-key');
+    signed.artifact.meta.revision = 999;
+    const result = verifySignedArtifact(signed, publicKeys);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('content_hash'))).toBe(true);
+    expect(result.trust_level).toBe('untrusted');
+  });
+
   it('detects artifact tampering (hash mismatch)', () => {
     const artifact = { project_id: 'TEST' };
     const signed = createSignedArtifact(artifact, 'research_output', 'hermes-orchestrator', keys.privateKey, 'test-key');

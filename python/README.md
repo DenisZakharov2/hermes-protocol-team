@@ -183,7 +183,7 @@ python scripts/generate-python.py
 
 ## Version
 
-Current: **4.2.0** (matches Hermes Protocol schema version)
+Current: **5.4.0** (matches Hermes Protocol schema version)
 
 ## License
 

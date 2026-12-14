@@ -30,11 +30,11 @@
   },
   "producer_agent_id": "multi-source-researcher",
   "produced_at": "2026-11-28T10:00:00Z",
-  "content_hash": "sha256:987e19973b63db25ebf9add68de01d858d938147a5249711f64d579ac80f4907",
+  "content_hash": "sha256:9c5ab391af4045a518b59b38868feef1f94b95a6e5cbb02f53305546377ef9f8",
   "signature": {
     "algorithm": "ed25519",
     "key_id": "agent-orchestrator-2026",
-    "value": "br8Qs9wo4BV5UfCRZAA0AKZiBqMT4Qm8s8uzk2pZva-wHLFer5A4gnYEz8BX59t_oFqXgFnFohLjq_SQ4Ug1CA"
+    "value": "ylys87Bk8VxPKvnADENyK_pq0sfpW_KcEoODZ5D8vKKIh4RIm0-jjPGq9FWJjZ2jAkjSw5zDrkcmEufG2JNWDQ"
   },
   "trust_level": "agent-produced",
   "parent_hashes": [],
