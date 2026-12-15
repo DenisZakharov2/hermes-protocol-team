@@ -34,6 +34,6 @@
       "npm run validate",
       "npm test"
     ],
-    "after:bump": "npm run sync:version && npm run generate:docs && npm run generate:openapi && npm run generate:graphql && git add package.json package-lock.json README.md SECURITY.md Hermes_Protocol_Constitution.md docs schemas examples skills tests/fixtures scripts/validate-json.mjs && git commit -m \"chore: update generated docs and types for v${version}\""
+    "after:beforeRelease": "npm run sync:version -- ${version} && npm run generate:docs && npm run generate:openapi && npm run generate:graphql && npm run generate:python && git add CHANGELOG.md package.json package-lock.json README.md SECURITY.md Hermes_Protocol_Constitution.md docs schemas examples skills tests/fixtures python scripts/validate-json.mjs && git commit -m \"chore: sync version and generated artifacts for v${version}\""
   }
 }
