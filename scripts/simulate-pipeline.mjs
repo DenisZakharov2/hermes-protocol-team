@@ -6,6 +6,10 @@
  *   node scripts/simulate-pipeline.mjs <execution_request.json> [--output-dir <dir>] [--mock-workers] [--json]
  *   cat execution_request.json | node scripts/simulate-pipeline.mjs --output-dir ./sim-output
  *
+ * --output-dir is wiped recursively on start, so only directories strictly
+ * inside the repository or the system temp directory are allowed; symlinks
+ * and existing non-directories are rejected (see scripts/lib/output-dir-guard.mjs).
+ *
  * Simulates the full 11-stage MandatoryPipeline:
  *   PLAN_APPROVAL → RESEARCH → PRODUCT_STRATEGY → LEGAL_CONCEPT
  *   → BUSINESS_REQUIREMENTS → LEGAL_BRD → SYNTHESIS → LEGAL_SYNTHESIS
@@ -23,7 +27,6 @@
  */
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import {
@@ -34,6 +37,7 @@ import {
 } from '../implementations/telemetry/otel-spans.mjs';
 
 import { repoRoot } from './lib/repo-root.mjs';
+import { assertSafeOutputDir } from './lib/output-dir-guard.mjs';
 
 const REPO_ROOT = repoRoot;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
@@ -445,17 +449,9 @@ async function simulatePipeline(executionRequest, options = {}) {
   }
   const artifactRoot = `cases/${projectId}/artifacts/`;
 
-  // --output-dir очищается рекурсивно: запрещаем корень ФС, домашний каталог,
-  // cwd и всё, что содержит корень репозитория (включая сам корень).
-  const outputDir = path.resolve(requestedOutputDir);
-  const forbiddenDirs = [path.parse(outputDir).root, os.homedir(), path.resolve(process.cwd())];
-  if (
-    forbiddenDirs.includes(outputDir) ||
-    outputDir === REPO_ROOT ||
-    REPO_ROOT.startsWith(outputDir + path.sep)
-  ) {
-    throw new Error(`refusing to use "${outputDir}" as --output-dir (protected directory)`);
-  }
+  // --output-dir очищается рекурсивно: разрешаем только каталоги строго
+  // внутри репозитория или системного tmp (см. scripts/lib/output-dir-guard.mjs).
+  const outputDir = assertSafeOutputDir(requestedOutputDir, { repoRoot: REPO_ROOT });
 
   // Clean output directory
   if (fs.existsSync(outputDir)) {
