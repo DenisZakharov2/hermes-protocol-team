@@ -348,7 +348,55 @@ if (!Array.isArray(MANDATORY_PIPELINE) || MANDATORY_PIPELINE.length !== 11) {
   process.exit(1);
 }
 
-function executionPlanInvariantErrors(data, validators, orchestrationOutput) {
+// === LEGAL CONTOUR INVARIANT === (общий helper; раньше блок дублировался
+// в пяти инвариант-функциях дословно).
+//
+// Свежесть (14 дней) — единственная часть проверки, зависящая от контекста
+// вызова (handoff 2026-12-15 п.3, «временная бомба» дат в примерах):
+// - freshnessMode 'error' (дефолт) — внешний артефакт: устаревшая/будущая
+//   дата as_of_date — ошибка;
+// - freshnessMode 'warn' — репозиторный контент (examples/, tests/fixtures/,
+//   skill-блоки): те же нарушения уходят в options.warnings и НЕ валят
+//   валидацию. Статические примеры иначе гарантированно краснеют через
+//   14 дней после своей даты, хотя их содержимое не менялось.
+// Структурные нарушения (пустые поля, невалидная дата) — всегда ошибки.
+const LEGAL_CONTOUR_FRESHNESS_DAYS = 14;
+
+function legalContourErrors(data, options = {}) {
+  const errors = [];
+  if (!data.legal_contour) return errors;
+  const warnings = options.warnings ?? [];
+  const freshness = (message) => {
+    if (options.freshnessMode === 'warn') warnings.push(message);
+    else errors.push(message);
+  };
+  if (!data.legal_contour.version?.trim()) {
+    errors.push('legal_contour.version must be non-empty');
+  }
+  if (!data.legal_contour.as_of_date?.trim()) {
+    errors.push('legal_contour.as_of_date must be non-empty');
+  } else {
+    const asOf = new Date(data.legal_contour.as_of_date);
+    if (isNaN(asOf.getTime())) {
+      errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+    } else {
+      const now = new Date();
+      const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+      if (diffDays > LEGAL_CONTOUR_FRESHNESS_DAYS) {
+        freshness(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than ${LEGAL_CONTOUR_FRESHNESS_DAYS} days (${Math.round(diffDays)} days)`);
+      }
+      if (diffDays < 0) {
+        freshness(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+      }
+    }
+  }
+  if (!data.legal_contour.sources_checked_at?.trim()) {
+    errors.push('legal_contour.sources_checked_at must be non-empty');
+  }
+  return errors;
+}
+
+function executionPlanInvariantErrors(data, validators, orchestrationOutput, options = {}) {
   const errors = [];
   const stages = Array.isArray(data.stages) ? data.stages : [];
   const stageIds = new Map();
@@ -402,31 +450,7 @@ function executionPlanInvariantErrors(data, validators, orchestrationOutput) {
   }
 
   // === LEGAL CONTOUR INVARIANT ===
-  if (data.legal_contour) {
-    if (!data.legal_contour.version?.trim()) {
-      errors.push('legal_contour.version must be non-empty');
-    }
-    if (!data.legal_contour.as_of_date?.trim()) {
-      errors.push('legal_contour.as_of_date must be non-empty');
-    } else {
-      const asOf = new Date(data.legal_contour.as_of_date);
-      if (isNaN(asOf.getTime())) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
-      } else {
-        const now = new Date();
-        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
-        if (diffDays > 14) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
-        }
-        if (diffDays < 0) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
-        }
-      }
-    }
-    if (!data.legal_contour.sources_checked_at?.trim()) {
-      errors.push('legal_contour.sources_checked_at must be non-empty');
-    }
-  }
+  errors.push(...legalContourErrors(data, options));
 
   // === MANDATORY PIPELINE INVARIANT ===
   // 1. All 11 codes present exactly once
@@ -588,7 +612,7 @@ function evaluationReportInvariantErrors(data) {
   return errors;
 }
 
-function legalComplianceInvariantErrors(data) {
+function legalComplianceInvariantErrors(data, _validators, _orchestrationOutput, options = {}) {
   const errors = [];
   const audit = Array.isArray(data.compliance_audit) ? data.compliance_audit : [];
   const maxRisk = audit.reduce(
@@ -637,31 +661,7 @@ function legalComplianceInvariantErrors(data) {
   });
 
   // === LEGAL CONTOUR INVARIANT ===
-  if (data.legal_contour) {
-    if (!data.legal_contour.version?.trim()) {
-      errors.push('legal_contour.version must be non-empty');
-    }
-    if (!data.legal_contour.as_of_date?.trim()) {
-      errors.push('legal_contour.as_of_date must be non-empty');
-    } else {
-      const asOf = new Date(data.legal_contour.as_of_date);
-      if (isNaN(asOf.getTime())) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
-      } else {
-        const now = new Date();
-        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
-        if (diffDays > 14) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
-        }
-        if (diffDays < 0) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
-        }
-      }
-    }
-    if (!data.legal_contour.sources_checked_at?.trim()) {
-      errors.push('legal_contour.sources_checked_at must be non-empty');
-    }
-  }
+  errors.push(...legalContourErrors(data, options));
 
   // source_url/effective_date в compliance_audit.items — allow-list + дата
   audit.forEach((item, index) => {
@@ -695,7 +695,7 @@ function legalComplianceInvariantErrors(data) {
   return errors;
 }
 
-function productStrategyInvariantErrors(data) {
+function productStrategyInvariantErrors(data, _validators, _orchestrationOutput, options = {}) {
   const errors = [];
   const financial = data.financial_model ?? {};
   const tariff = data.product_concept?.tariff_structure ?? {};
@@ -765,31 +765,7 @@ function productStrategyInvariantErrors(data) {
   }
 
   // === LEGAL CONTOUR INVARIANT ===
-  if (data.legal_contour) {
-    if (!data.legal_contour.version?.trim()) {
-      errors.push('legal_contour.version must be non-empty');
-    }
-    if (!data.legal_contour.as_of_date?.trim()) {
-      errors.push('legal_contour.as_of_date must be non-empty');
-    } else {
-      const asOf = new Date(data.legal_contour.as_of_date);
-      if (isNaN(asOf.getTime())) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
-      } else {
-        const now = new Date();
-        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
-        if (diffDays > 14) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
-        }
-        if (diffDays < 0) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
-        }
-      }
-    }
-    if (!data.legal_contour.sources_checked_at?.trim()) {
-      errors.push('legal_contour.sources_checked_at must be non-empty');
-    }
-  }
+  errors.push(...legalContourErrors(data, options));
 
   return errors;
 }
@@ -885,7 +861,7 @@ function nonJsonArtifactInvariantErrors(data) {
   return errors;
 }
 
-function evalRequestInvariantErrors(data, validators) {
+function evalRequestInvariantErrors(data, validators, _orchestrationOutput, options = {}) {
   const errors = [];
   const schemaBase = ARTIFACT_SCHEMA_BY_TYPE[data.artifact_type];
 
@@ -906,7 +882,7 @@ function evalRequestInvariantErrors(data, validators) {
       // Schema valid — now run invariant checks for this artifact type (рекурсия инвариантов).
       const invariantCheck = invariantChecks[schemaBase];
       if (invariantCheck) {
-        const invariantErrors = invariantCheck(data.artifact_data, validators);
+        const invariantErrors = invariantCheck(data.artifact_data, validators, undefined, options);
         for (const err of invariantErrors) {
           errors.push(`artifact_data ${err} (${schemaBase} invariant)`);
         }
@@ -1047,7 +1023,7 @@ function researchOutputInvariantErrors(data) {
   return errors;
 }
 
-function projectAarInvariantErrors(data) {
+function projectAarInvariantErrors(data, _validators, _orchestrationOutput, options = {}) {
   const errors = [];
   if (typeof data.lessons_indexed_to === 'string' && typeof data.project_id === 'string') {
     const expected = `cases/${data.project_id}/`;
@@ -1059,31 +1035,7 @@ function projectAarInvariantErrors(data) {
   }
 
   // === LEGAL CONTOUR INVARIANT ===
-  if (data.legal_contour) {
-    if (!data.legal_contour.version?.trim()) {
-      errors.push('legal_contour.version must be non-empty');
-    }
-    if (!data.legal_contour.as_of_date?.trim()) {
-      errors.push('legal_contour.as_of_date must be non-empty');
-    } else {
-      const asOf = new Date(data.legal_contour.as_of_date);
-      if (isNaN(asOf.getTime())) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
-      } else {
-        const now = new Date();
-        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
-        if (diffDays > 14) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
-        }
-        if (diffDays < 0) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
-        }
-      }
-    }
-    if (!data.legal_contour.sources_checked_at?.trim()) {
-      errors.push('legal_contour.sources_checked_at must be non-empty');
-    }
-  }
+  errors.push(...legalContourErrors(data, options));
 
   return errors;
 }
@@ -1255,36 +1207,12 @@ function signedArtifactInvariantErrors(data) {
   return errors;
 }
 
-function regulatoryChecklistInvariantErrors(data) {
+function regulatoryChecklistInvariantErrors(data, _validators, _orchestrationOutput, options = {}) {
   const errors = [];
   const items = Array.isArray(data.checklist_items) ? data.checklist_items : [];
 
   // === LEGAL CONTOUR INVARIANT ===
-  if (data.legal_contour) {
-    if (!data.legal_contour.version?.trim()) {
-      errors.push('legal_contour.version must be non-empty');
-    }
-    if (!data.legal_contour.as_of_date?.trim()) {
-      errors.push('legal_contour.as_of_date must be non-empty');
-    } else {
-      const asOf = new Date(data.legal_contour.as_of_date);
-      if (isNaN(asOf.getTime())) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
-      } else {
-        const now = new Date();
-        const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
-        if (diffDays > 14) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
-        }
-        if (diffDays < 0) {
-          errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
-        }
-      }
-    }
-    if (!data.legal_contour.sources_checked_at?.trim()) {
-      errors.push('legal_contour.sources_checked_at must be non-empty');
-    }
-  }
+  errors.push(...legalContourErrors(data, options));
 
   // source_url/effective_date в checklist_items — allow-list + дата
   items.forEach((item, index) => {
@@ -1455,7 +1383,16 @@ for (const example of examples) {
     : undefined;
 
   const check = invariantChecks[base];
-  const invariantErrors = check ? check(data, validators, orchestrationOutput) : [];
+  // Свежесть legal_contour для репозиторных примеров — warning, не ошибка:
+  // статическая дата в примере не должна краснить validate через 14 дней
+  // (handoff п.3). Для внешних артефактов bin-CLI держит error-режим.
+  const freshnessWarnings = [];
+  const invariantErrors = check
+    ? check(data, validators, orchestrationOutput, { freshnessMode: 'warn', warnings: freshnessWarnings })
+    : [];
+  for (const warning of freshnessWarnings) {
+    console.warn(`⚠️  STALE LEGAL CONTOUR ${examplePath}: ${warning} (warning only for repo examples)`);
+  }
 
   // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
   if (
@@ -1576,7 +1513,14 @@ for (const skillFile of skillFiles) {
     }
 
     const check = invariantChecks[base];
-    const invariantErrors = check ? check(data, validators) : [];
+    // Skill-блоки — репозиторный контент: свежесть legal_contour warn-only.
+    const freshnessWarnings = [];
+    const invariantErrors = check
+      ? check(data, validators, undefined, { freshnessMode: 'warn', warnings: freshnessWarnings })
+      : [];
+    for (const warning of freshnessWarnings) {
+      console.warn(`⚠️  STALE LEGAL CONTOUR ${label}: ${warning} (warning only for repo skill blocks)`);
+    }
 
     // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
     if (
@@ -1758,7 +1702,14 @@ function invariantErrorsForFixture(data, schemaName, validators, invariantChecks
     const orchestrationOutput = data.project_id
       ? orchestrationOutputsByProject.get(data.project_id)
       : undefined;
-    return check(data, validators, orchestrationOutput).join('; ');
+    // Фикстуры — репозиторный контент: свежесть legal_contour не должна
+    // превращать valid-фикстуру в invalid через 14 дней после её даты.
+    const freshnessWarnings = [];
+    const errors = check(data, validators, orchestrationOutput, { freshnessMode: 'warn', warnings: freshnessWarnings });
+    for (const warning of freshnessWarnings) {
+      console.warn(`⚠️  STALE LEGAL CONTOUR fixture: ${warning} (warning only for repo fixtures)`);
+    }
+    return errors.join('; ');
   } catch (error) {
     return `invariant check threw: ${error.message}`;
   }
@@ -2003,4 +1954,5 @@ export {
   isForbiddenIpv6,
   hostWithoutBrackets,
   assertQualityAxesMatchSchema,
+  legalContourErrors,
 };

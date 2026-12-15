@@ -12,6 +12,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -41,6 +43,41 @@ describe('bin/hermes-validate CLI', () => {
     const { exitCode, stdout } = runCLI(['examples/execution_plan.example.json', '--schema', 'execution_plan']);
     expect(exitCode).toBe(0);
     expect(stdout).toContain('Valid: execution_plan');
+  });
+
+  // Свежесть legal_contour: репозиторные примеры — warning (иначе validate
+  // краснеет через 14 дней после даты примера, handoff п.3), внешние файлы — ошибка.
+  it('stale legal_contour in repo examples/ is a warning, not an error', () => {
+    const probePath = path.join(REPO_ROOT, 'examples', `zz-freshness-probe-${process.pid}.json`);
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'examples/execution_plan.example.json'), 'utf8'));
+      data.legal_contour.as_of_date = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      fs.writeFileSync(probePath, JSON.stringify(data));
+      const { exitCode, stdout } = runCLI([path.relative(REPO_ROOT, probePath), '--schema', 'execution_plan', '--json']);
+      expect(exitCode).toBe(0);
+      const result = JSON.parse(stdout);
+      expect(result.ok).toBe(true);
+      expect(result.warnings.some((w) => w.includes('older than 14 days'))).toBe(true);
+    } finally {
+      fs.rmSync(probePath, { force: true });
+    }
+  });
+
+  it('stale legal_contour in an external file is an error', () => {
+    // Случайный каталог в tmp (mkdtempSync), а не предсказуемое имя файла:
+    // то же правило js/insecure-temporary-file, что чинили в writeAtomic.
+    const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-stale-probe-'));
+    const probePath = path.join(probeDir, 'plan.json');
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'examples/execution_plan.example.json'), 'utf8'));
+      data.legal_contour.as_of_date = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      fs.writeFileSync(probePath, JSON.stringify(data));
+      const { exitCode, stderr } = runCLI([probePath, '--schema', 'execution_plan']);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain('older than 14 days');
+    } finally {
+      fs.rmSync(probeDir, { recursive: true, force: true });
+    }
   });
 
   it('validates signed_artifact example without --schema flag', () => {

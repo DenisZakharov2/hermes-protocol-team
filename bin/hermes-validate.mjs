@@ -264,11 +264,24 @@ for (const example of exampleFiles) {
 // тесты tests/unit/cli-validate.test.mjs гоняют invalid-фикстуры через оба
 // валидатора и падают при расхождении вердиктов.
 
-// === LEGAL CONTOUR INVARIANT === (общий helper; в validate-json.mjs этот
-// блок продублирован в четырёх функциях — номера ошибок совпадают)
-function legalContourErrors(data) {
+// === LEGAL CONTOUR INVARIANT === (общий helper; зеркалит scripts/validate-json.mjs)
+//
+// Свежесть as_of_date (14 дней): freshnessMode 'error' (дефолт, внешние
+// артефакты и stdin) vs 'warn' (файлы репозитория examples/ и
+// tests/fixtures/, а также self-test примеры) — в warn-режиме нарушения
+// свежести уходят в options.warnings и не валят валидацию, иначе валидация
+// репозиторных примеров краснеет через 14 дней после их даты (handoff п.3).
+// Структурные нарушения — всегда ошибки.
+const LEGAL_CONTOUR_FRESHNESS_DAYS = 14;
+
+function legalContourErrors(data, options = {}) {
   const errors = [];
   if (!data.legal_contour) return errors;
+  const warnings = options.warnings ?? [];
+  const freshness = (message) => {
+    if (options.freshnessMode === 'warn') warnings.push(message);
+    else errors.push(message);
+  };
   if (!data.legal_contour.version?.trim()) {
     errors.push('legal_contour.version must be non-empty');
   }
@@ -281,11 +294,11 @@ function legalContourErrors(data) {
     } else {
       const now = new Date();
       const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
-      if (diffDays > 14) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+      if (diffDays > LEGAL_CONTOUR_FRESHNESS_DAYS) {
+        freshness(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than ${LEGAL_CONTOUR_FRESHNESS_DAYS} days (${Math.round(diffDays)} days)`);
       }
       if (diffDays < 0) {
-        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+        freshness(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
       }
     }
   }
@@ -295,7 +308,7 @@ function legalContourErrors(data) {
   return errors;
 }
 
-function executionPlanInvariantErrors(data, orchestrationOutput) {
+function executionPlanInvariantErrors(data, orchestrationOutput, options = {}) {
   const errors = [];
   const stages = Array.isArray(data.stages) ? data.stages : [];
   const stageIds = new Map();
@@ -340,7 +353,7 @@ function executionPlanInvariantErrors(data, orchestrationOutput) {
     }
   }
 
-  errors.push(...legalContourErrors(data));
+  errors.push(...legalContourErrors(data, options));
 
   // Mandatory pipeline checks
   const mandatoryCodes = MANDATORY_PIPELINE.map((p) => p.stage_code);
@@ -470,7 +483,7 @@ function evaluationReportInvariantErrors(data) {
   return errors;
 }
 
-function legalComplianceInvariantErrors(data) {
+function legalComplianceInvariantErrors(data, options = {}) {
   const errors = [];
   const audit = Array.isArray(data.compliance_audit) ? data.compliance_audit : [];
   const maxRisk = audit.reduce(
@@ -514,7 +527,7 @@ function legalComplianceInvariantErrors(data) {
     }
   });
 
-  errors.push(...legalContourErrors(data));
+  errors.push(...legalContourErrors(data, options));
 
   // source_url/effective_date в compliance_audit.items — allow-list + дата
   audit.forEach((item, index) => {
@@ -548,7 +561,7 @@ function legalComplianceInvariantErrors(data) {
   return errors;
 }
 
-function productStrategyInvariantErrors(data) {
+function productStrategyInvariantErrors(data, options = {}) {
   const errors = [];
   const financial = data.financial_model ?? {};
   const tariff = data.product_concept?.tariff_structure ?? {};
@@ -613,7 +626,7 @@ function productStrategyInvariantErrors(data) {
     }
   }
 
-  errors.push(...legalContourErrors(data));
+  errors.push(...legalContourErrors(data, options));
 
   return errors;
 }
@@ -924,7 +937,7 @@ const invariantChecks = {
   signed_artifact: signedArtifactInvariantErrors,
 };
 
-function evalRequestInvariantErrors(data, validators) {
+function evalRequestInvariantErrors(data, validators, options = {}) {
   const errors = [];
   const schemaBase = ARTIFACT_SCHEMA_BY_TYPE[data.artifact_type];
 
@@ -944,7 +957,23 @@ function evalRequestInvariantErrors(data, validators) {
     } else {
       const invariantCheck = invariantChecks[schemaBase];
       if (invariantCheck) {
-        const invariantErrors = invariantCheck(data.artifact_data, validators);
+        // Сигнатуры инвариант-функций различаются (как в dispatch ниже);
+        // пробрасываем freshness-options в правильную позицию каждой.
+        let invariantErrors;
+        switch (schemaBase) {
+          case 'execution_plan':
+            invariantErrors = invariantCheck(data.artifact_data, validators, options);
+            break;
+          case 'flight_log':
+            invariantErrors = invariantCheck(data.artifact_data, validators, undefined, options);
+            break;
+          case 'eval_request':
+            invariantErrors = invariantCheck(data.artifact_data, validators, options);
+            break;
+          default:
+            invariantErrors = invariantCheck(data.artifact_data, options);
+            break;
+        }
         for (const err of invariantErrors) {
           errors.push(`artifact_data ${err} (${schemaBase} invariant)`);
         }
@@ -975,11 +1004,11 @@ function evalRequestInvariantErrors(data, validators) {
   return errors;
 }
 
-function regulatoryChecklistInvariantErrors(data) {
+function regulatoryChecklistInvariantErrors(data, options = {}) {
   const errors = [];
   const items = Array.isArray(data.checklist_items) ? data.checklist_items : [];
 
-  errors.push(...legalContourErrors(data));
+  errors.push(...legalContourErrors(data, options));
 
   // source_url/effective_date в checklist_items — allow-list + дата
   items.forEach((item, index) => {
@@ -1164,7 +1193,23 @@ async function readInput(filePath) {
   }
 }
 
-function validateArtifact(data, schemaName, outputJson) {
+// Файлы внутри репозитория (examples/, tests/fixtures/) — статичный
+// репозиторный контент: свежесть legal_contour для них warn-only, иначе
+// валидация примеров краснеет через 14 дней после даты в примере (handoff
+// п.3). Всё остальное (произвольные пути, stdin) — error-режим.
+function freshnessModeForPath(filePath) {
+  if (!filePath || filePath === '-') return 'error';
+  const relative = path.relative(REPO_ROOT, path.resolve(filePath));
+  if (relative.startsWith('..')) return 'error';
+  const inRepoContent =
+    relative.startsWith(`examples${path.sep}`) ||
+    relative.startsWith(`tests${path.sep}fixtures${path.sep}`);
+  return inRepoContent ? 'warn' : 'error';
+}
+
+function validateArtifact(data, schemaName, outputJson, options = {}) {
+  const freshnessWarnings = options.warnings ?? [];
+  const checkOptions = { freshnessMode: options.freshnessMode ?? 'error', warnings: freshnessWarnings };
   const validate = validators.get(schemaName);
   if (!validate) {
     const errors = [`Unknown schema: ${schemaName}`];
@@ -1203,17 +1248,23 @@ function validateArtifact(data, schemaName, outputJson) {
     // Call with correct arguments based on schema type
     switch (schemaName) {
       case 'execution_plan':
-        invariantErrors = check(data, orchestrationOutput);
+        invariantErrors = check(data, orchestrationOutput, checkOptions);
         break;
       case 'flight_log':
-        invariantErrors = check(data, validators, orchestrationOutput);
+        invariantErrors = check(data, validators, orchestrationOutput, checkOptions);
         break;
       case 'eval_request':
-        invariantErrors = check(data, validators);
+        invariantErrors = check(data, validators, checkOptions);
         break;
       default:
-        invariantErrors = check(data);
+        invariantErrors = check(data, checkOptions);
         break;
+    }
+  }
+
+  if (!outputJson) {
+    for (const warning of freshnessWarnings) {
+      console.warn(`⚠️  STALE LEGAL CONTOUR: ${warning} (warning only for repo examples/fixtures)`);
     }
   }
 
@@ -1234,13 +1285,13 @@ function validateArtifact(data, schemaName, outputJson) {
 
   if (invariantErrors.length > 0) {
     if (outputJson) {
-      return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
+      return { ok: false, exitCode: 2, errors: invariantErrors, warnings: freshnessWarnings, phase: 'invariant' };
     }
     console.error(`❌ Invariant validation failed (${schemaName}):`);
     for (const err of invariantErrors) {
       console.error(`  ${err}`);
     }
-    return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
+    return { ok: false, exitCode: 2, errors: invariantErrors, warnings: freshnessWarnings, phase: 'invariant' };
   }
 
   // Provenance: automatic signed_artifact verification when data carries signature fields.
@@ -1254,20 +1305,20 @@ function validateArtifact(data, schemaName, outputJson) {
 
   if (invariantErrors.length > 0) {
     if (outputJson) {
-      return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
+      return { ok: false, exitCode: 2, errors: invariantErrors, warnings: freshnessWarnings, phase: 'invariant' };
     }
     console.error(`❌ Invariant validation failed (${schemaName}):`);
     for (const err of invariantErrors) {
       console.error(`  ${err}`);
     }
-    return { ok: false, exitCode: 2, errors: invariantErrors, phase: 'invariant' };
+    return { ok: false, exitCode: 2, errors: invariantErrors, warnings: freshnessWarnings, phase: 'invariant' };
   }
 
   if (outputJson) {
-    return { ok: true, exitCode: 0, errors: [], phase: 'ok' };
+    return { ok: true, exitCode: 0, errors: [], warnings: freshnessWarnings, phase: 'ok' };
   }
   console.log(`✅ Valid: ${schemaName}`);
-  return { ok: true, exitCode: 0, errors: [], phase: 'ok' };
+  return { ok: true, exitCode: 0, errors: [], warnings: freshnessWarnings, phase: 'ok' };
 }
 
 async function runSelfTest() {
@@ -1283,7 +1334,10 @@ async function runSelfTest() {
     const examplePath = path.join(examplesDir, example);
     const data = JSON.parse(fs.readFileSync(examplePath, 'utf8'));
 
-    const result = validateArtifact(data, base, true);
+    const result = validateArtifact(data, base, true, { freshnessMode: 'warn' });
+    for (const warning of result.warnings ?? []) {
+      console.warn(`⚠️  STALE LEGAL CONTOUR ${example}: ${warning} (warning only for repo examples)`);
+    }
     if (!result.ok) {
       console.error(`❌ Example failed: ${example} (${result.phase})`);
       failed++;
@@ -1424,7 +1478,7 @@ async function main() {
     process.exit(3);
   }
 
-  const result = validateArtifact(data, schemaName, jsonOutput);
+  const result = validateArtifact(data, schemaName, jsonOutput, { freshnessMode: freshnessModeForPath(filePath) });
   if (jsonOutput) {
     console.log(JSON.stringify(result));
   }
