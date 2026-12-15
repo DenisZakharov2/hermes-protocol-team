@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [5.5.1] - 2026-12-15
+
 ### Changed
 
 - `scripts/sanitize-prompt.mjs` → `scripts/detect-prompt-injection.mjs` (review v5.5.0 M4): имя отражает поведение — модуль детектирует injection-паттерны и нормализует ввод, но не удаляет payload. Экспорт `sanitizeUserPrompt` → `detectPromptInjection`. Поля результата переименованы честно (breaking change для потребителей, читавших `.sanitized`): `{ sanitized, wasSanitized, appliedRules }` → `{ normalized, wasModified, injectionDetected, appliedRules }`, где `normalized` — нормализованный текст с payload внутри, `wasModified` — применено хоть одно правило, `injectionDetected` — найден injection-паттерн. Обновлены тесты (`tests/unit/detect-prompt-injection.test.mjs`), скилл оркестратора и docs. Обходы детекции (кириллические омоглифы, fullwidth, разрезание surrogate pair при обрезке) этим переименованием НЕ исправлены и остаются открытым долгом M4.
@@ -10,6 +12,8 @@
 
 - Атомарная запись в `scripts/sync-version.mjs` (review v5.5.0 M1): все прямые `fs.writeFileSync` заменены на обёртку `writeAtomic` (`scripts/lib/atomic-write.mjs`) — запись во временный файл со случайным суффиксом в том же каталоге (флаг `'wx'`, чтобы подложенный заранее симлинк предсказуемого `${path}.tmp` не перезаписывал чужой файл) и `fs.renameSync`. Атомарность только пофайловая: каждый файл либо старый целиком, либо новый целиком; краш в фазе записи всё ещё оставляет смешанные версии между файлами (откат — git). Уровень дерева защищает pre-flight в `sync-version.mjs`: все входы, включая заголовок новой версии в `CHANGELOG.md`, проверяются до первой записи — прогон без секции в CHANGELOG больше не переписывает десятки файлов до падения в конце. Регрессионные тесты — `tests/unit/atomic-write.test.mjs`.
 - Релизный хук release-it гарантированно падал посреди релиза: `sync:version` вызывался без версии, а хук стоял в `after:bump` — до записи заголовка новой версии в `CHANGELOG.md` плагином conventional-changelog, на который `sync-version` делает пост-чек. Хук перенесён в `after:beforeRelease`, версия передаётся явно (`npm run sync:version -- ${version}`), в хук добавлены генерация Python-моделей и каталог `python/` в `git add` (версии в `python/pyproject.toml` и сгенерированных моделях иначе отставали от релиза). `types/` по решению владельца остаётся локальным артефактом (в `.gitignore`, в релизный хук не входит) — долг свежести TS-типов остаётся открытым.
+- CI (PR #66): проверка `schema ↔ skill sync` подключена в job `validate` — шаг падает только при ошибках, известные 21 warning остаются видимыми и не роняют CI; добавлен скрипт `validate:skill-sync`.
+- Симулятор (PR #68): `--output-dir` для wipe обязан лежать строго внутри репозитория или tmp-каталога (`scripts/lib/output-dir-guard.mjs`) — удаление корня репозитория, домашнего каталога или `/` отклоняется до запуска.
 
 ## [5.5.0] - 2026-12-14
 

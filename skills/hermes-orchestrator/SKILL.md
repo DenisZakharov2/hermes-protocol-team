@@ -1,7 +1,7 @@
 ---
 name: hermes-orchestrator
 description: "Ведущий агент-оркестратор мультиагентной команды Hermes Protocol"
-version: 5.5.0
+version: 5.5.1
 ---
 
 # Hermes Orchestrator Agent skill (hermes-orchestrator)

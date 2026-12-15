@@ -1,7 +1,7 @@
 ---
 name: research-synthesist
 description: "Ведущий аналитик-синтетик и специалист по подготовке отчетов, презентаций и дашбордов с поддержкой уточнения ожиданий заказчика"
-version: 5.5.0
+version: 5.5.1
 ---
 
 # Presentation & Reporting Specialist Worker skill (research-synthesist)
