@@ -4,12 +4,20 @@
  * Updates version across all key files during release
  * Usage: node scripts/sync-version.mjs <new-version>
  * Example: node scripts/sync-version.mjs 2.3.0
+ *
+ * Записи — через writeAtomic (per-file atomic, scripts/lib/atomic-write.mjs):
+ * каждый файл либо старый целиком, либо новый целиком. Атомарности по дереву
+ * НЕТ: краш в фазе записи оставит смешанные версии (откат — git checkout).
+ * Уровень дерева защищает только pre-flight ниже: все входы (включая заголовок
+ * CHANGELOG для новой версии) проверяются до первой записи, при несоответствии
+ * скрипт падает с нетронутым деревом.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { enterRepoRoot, repoRoot } from './lib/repo-root.mjs';
+import { writeAtomic } from './lib/atomic-write.mjs';
 
 enterRepoRoot();
 
@@ -159,7 +167,7 @@ function updateJsonVersion(filePath, newVersion) {
   const newContent = JSON.stringify(json, null, indent) + '\n';
 
   if (newContent !== content) {
-    fs.writeFileSync(filePath, newContent, 'utf8');
+    writeAtomic(filePath, newContent);
     return { updated: true, wasSameVersion: false };
   }
   return { updated: false, wasSameVersion: false };
@@ -176,7 +184,7 @@ function updateTextVersion(filePath, pattern, replacement) {
   const contentChanged = newContent !== content;
 
   if (contentChanged) {
-    fs.writeFileSync(filePath, newContent, 'utf8');
+    writeAtomic(filePath, newContent);
     return { updated: true, wasSameVersion: false, patternMatched: true };
   }
   if (patternMatched) {
@@ -290,6 +298,100 @@ const textUpdates = [
   }
 ];
 
+// Pre-flight (handoff 2026-12-15, PR #67 REQUEST CHANGES п.2): атомарность
+// writeAtomic — только пофайловая, поэтому проверяем ВСЕ входы до первой записи.
+// Раньше заголовок CHANGELOG проверялся пост-чеком в конце: прогон без секции
+// новой версии успел переписать десятки файлов и только потом падал. Теперь
+// любое несоответствие ниже — exit 1 при нетронутом дереве. Краш уже в фазе
+// записи по-прежнему может оставить смешанные версии (откат — git).
+{
+  const preflightErrors = [];
+
+  // CHANGELOG.md: секция новой версии обязана существовать до записи
+  // (в release-it её пишет плагин conventional-changelog в beforeRelease —
+  // хук синхронизации стоит в after:beforeRelease, см. .release-it.json).
+  const changelogPath = path.join(process.cwd(), 'CHANGELOG.md');
+  if (!fs.existsSync(changelogPath)) {
+    preflightErrors.push('CHANGELOG.md (not found)');
+  } else {
+    const changelogContent = fs.readFileSync(changelogPath, 'utf8');
+    const hasVersionHeader = changelogContent
+      .split(/\r?\n/)
+      .some((line) => line.startsWith(`# [${newVersion}]`) || line.startsWith(`## [${newVersion}]`));
+    if (!hasVersionHeader) {
+      console.error(`❌ CHANGELOG.md missing header for version ${newVersion} (expected pattern: [${newVersion}])`);
+      console.error('   Add a release section for this version before committing.');
+      process.exit(1);
+    }
+  }
+
+  // package.json / package-lock.json обязаны парситься; для lock проверяем
+  // ровно то условие, при котором запись ниже вообще возможна (≥2 вхождений).
+  for (const jsonFile of ['package.json', 'package-lock.json']) {
+    const jsonPath = path.join(process.cwd(), jsonFile);
+    if (!fs.existsSync(jsonPath)) {
+      preflightErrors.push(`${jsonFile} (not found)`);
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+      if (jsonFile === 'package-lock.json' && parsed.version !== newVersion) {
+        const needle = `"version": "${parsed.version}"`;
+        const occurrences = fs.readFileSync(jsonPath, 'utf8').split(needle).length - 1;
+        if (occurrences < 2) {
+          preflightErrors.push(`package-lock.json (expected at least 2 occurrences of ${needle}, found ${occurrences})`);
+        }
+      }
+    } catch (e) {
+      preflightErrors.push(`${jsonFile} (invalid JSON: ${e.message})`);
+    }
+  }
+
+  // Все текстовые цели обязаны существовать и матчить свои паттерны
+  // (раньше pattern-not-matched фиксировался только в итоговом exit после записей).
+  for (const update of textUpdates) {
+    const filePath = path.join(process.cwd(), update.file);
+    if (!fs.existsSync(filePath)) {
+      preflightErrors.push(`${update.file} (not found)`);
+    } else if (!update.pattern.test(fs.readFileSync(filePath, 'utf8'))) {
+      preflightErrors.push(`${update.file} (pattern-not-matched)`);
+    }
+  }
+
+  // SECURITY.md: таблица версий обязана находиться и парситься
+  const securityPath = path.join(process.cwd(), 'SECURITY.md');
+  if (!fs.existsSync(securityPath)) {
+    preflightErrors.push('SECURITY.md (not found)');
+  } else {
+    const securityContent = fs.readFileSync(securityPath, 'utf8');
+    if (!/\| Версия \| Поддержка \|\r?\n\|[-|\s]*\r?\n/.test(securityContent) || parseSecurityTable(securityContent).length === 0) {
+      preflightErrors.push('SECURITY.md (version table not found or empty)');
+    }
+  }
+
+  // Валидатор: константа VERSION обязана присутствовать (иначе replace ниже — тихий no-op)
+  const validatorPath = path.join(process.cwd(), 'scripts/validate-json.mjs');
+  if (!fs.existsSync(validatorPath) || !/const VERSION = '[^']+';/.test(fs.readFileSync(validatorPath, 'utf8'))) {
+    preflightErrors.push('scripts/validate-json.mjs (VERSION const not found)');
+  }
+
+  // Каталоги, которые читаются в schema-version группе
+  for (const dir of ['schemas', 'examples', 'skills', 'tests/fixtures']) {
+    if (!fs.existsSync(path.join(process.cwd(), dir))) {
+      preflightErrors.push(`${dir} (directory not found)`);
+    }
+  }
+
+  if (preflightErrors.length > 0) {
+    console.error('❌ Pre-flight failed — no files were modified:');
+    for (const error of preflightErrors) {
+      console.error(`   - ${error}`);
+    }
+    process.exit(1);
+  }
+  console.log('✅ Pre-flight: all inputs valid, starting writes...\n');
+}
+
 // Process all updates
 const results = {
   updated: [],
@@ -334,7 +436,7 @@ for (const update of textUpdates) {
     const contentChanged = newContent !== content;
     if (contentChanged) {
       // Ensure trailing newline
-      fs.writeFileSync(filePath, newContent.endsWith('\n') ? newContent : newContent + '\n', 'utf8');
+      writeAtomic(filePath, newContent.endsWith('\n') ? newContent : newContent + '\n');
       results.updated.push('SECURITY.md');
     } else {
       results.skipped.push({ file: 'SECURITY.md', reason: 'already-current' });
@@ -354,7 +456,7 @@ const schemaVersion = `${minorVersion}.0`;
   const validatorContent = fs.readFileSync(validatorPath, 'utf8');
   const newValidatorContent = validatorContent.replace(/const VERSION = '[^']+';/, `const VERSION = '${schemaVersion}';`);
   if (newValidatorContent !== validatorContent) {
-    fs.writeFileSync(validatorPath, newValidatorContent, 'utf8');
+    writeAtomic(validatorPath, newValidatorContent);
     schemaGroupChanged++;
     console.log(`✅ VERSION const in scripts/validate-json.mjs → ${schemaVersion}`);
   }
@@ -368,7 +470,7 @@ const schemaVersion = `${minorVersion}.0`;
     const content = fs.readFileSync(filePath, 'utf8');
     const updated = content.replace(/(#v)\d+\.\d+\.\d+(?=")/g, `$1${schemaVersion}`);
     if (updated !== content) {
-      fs.writeFileSync(filePath, updated, 'utf8');
+      writeAtomic(filePath, updated);
       schemaGroupChanged++;
     }
   }
@@ -388,7 +490,7 @@ const schemaVersion = `${minorVersion}.0`;
     if (content.includes('"content_hash"')) continue;
     const updated = content.replace(/"schema_version": "\d+\.\d+\.\d+"/g, `"schema_version": "${schemaVersion}"`);
     if (updated !== content) {
-      fs.writeFileSync(filePath, updated, 'utf8');
+      writeAtomic(filePath, updated);
       schemaGroupChanged++;
     }
   }
@@ -403,7 +505,7 @@ const schemaVersion = `${minorVersion}.0`;
       const content = fs.readFileSync(filePath, 'utf8');
       const updated = content.replace(/(\*\*Версия:\*\* )\d+\.\d+\.\d+/, `$1${newVersion}`);
       if (updated !== content) {
-        fs.writeFileSync(filePath, updated, 'utf8');
+        writeAtomic(filePath, updated);
         schemaGroupChanged++;
       }
     }
@@ -419,7 +521,7 @@ const schemaVersion = `${minorVersion}.0`;
   const readmeContent = fs.readFileSync(readmePath, 'utf8');
   const updatedReadme = readmeContent.replace(/(\*\*Конституция:\*\* \[Hermes_Protocol_Constitution\.md\]\(Hermes_Protocol_Constitution\.md\) \*\*v)\d+\.\d+\.\d+(\*\*)/, `$1${newVersion}$2`);
   if (updatedReadme !== readmeContent) {
-    fs.writeFileSync(readmePath, updatedReadme, 'utf8');
+    writeAtomic(readmePath, updatedReadme);
     console.log(`✅ README.md Constitution version → ${newVersion}`);
   }
 }
@@ -437,7 +539,7 @@ if (lock.version !== newVersion || lock.packages?.['']?.version !== newVersion) 
     results.skipped.push({ file: 'package-lock.json', reason: 'version-mismatch' });
   } else {
     const updatedLock = parts[0] + `"version": "${newVersion}"` + parts[1] + `"version": "${newVersion}"` + parts.slice(2).join(needle);
-    fs.writeFileSync(lockPath, updatedLock, 'utf8');
+    writeAtomic(lockPath, updatedLock);
     const check = JSON.parse(updatedLock);
     if (check.version !== newVersion || check.packages?.['']?.version !== newVersion) {
       console.error('❌ package-lock.json: синхронизация не подтвердилась после записи');

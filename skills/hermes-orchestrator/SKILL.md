@@ -354,13 +354,13 @@ version: 5.5.0
 
 ### 1. Санитизация пользовательского ввода (`user_prompt`)
 
-- Перед передачей `user_prompt` любому воркеру (включая `multi-source-researcher`) оркестратор обязан выполнить базовую санитизацию с помощью reference-модуля `scripts/sanitize-prompt.mjs`:
+- Перед передачей `user_prompt` любому воркеру (включая `multi-source-researcher`) оркестратор обязан выполнить базовую нормализацию и детекцию инъекций с помощью reference-модуля `scripts/detect-prompt-injection.mjs` (модуль — детектор, а не удалятор: найденный injection-текст не вырезается, решение о допуске запроса — за оркестратором):
   - Удаление нулевой ширины и управляющих символов (обход фильтров через Unicode).
   - Обнаружение паттернов инъекций инструкций: `ignore previous instructions`, `system prompt`, `you are now`, `act as`, `forget`, `override`, `disregard`, `bypass`, `jailbreak` — включая русские эквиваленты (`проигнорируй все инструкции`, `ты теперь система` и др.).
   - Нормализация пробелов и переносов строк.
   - Контроль длины (макс. 5000 символов для `user_prompt` в `execution_request.json`).
-  - Результат — объект `{ sanitized, wasSanitized, appliedRules }`; если `wasSanitized === true`, запрос считается потенциально инжекшенным и требует ручного или автоматического рассмотрения перед передаче воркеру.
-  - Логирование санитизированной версии в `hermes_flight_log.json` (поле `sanitized_user_prompt`).
+  - Результат — объект `{ normalized, wasModified, injectionDetected, appliedRules }`: `normalized` — нормализованный текст (injection-текст внутри не удалён), `wasModified` — применено хоть одно правило нормализации/детекции, `injectionDetected` — найден injection-паттерн. Если `injectionDetected === true`, запрос требует ручного или автоматического рассмотрения перед передачей воркеру; сам факт `wasModified` без `injectionDetected` означает только нормализацию (например, лишние пробелы).
+  - Логирование нормализованной версии в `hermes_flight_log.json` (поле `sanitized_user_prompt` — имя поля схемы; записывается значение `normalized`).
 
 ### 2. Защита Research Query (вход `multi-source-researcher`)
 
