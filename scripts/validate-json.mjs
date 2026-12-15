@@ -1188,9 +1188,15 @@ function loadPublicKeys() {
   const keys = new Map();
   try {
     if (fs.existsSync(PUBLIC_KEYS_DIR)) {
-      for (const file of fs.readdirSync(PUBLIC_KEYS_DIR)) {
+      // Per-file try/catch: один нечитаемый .pub не должен отменять загрузку
+      // остальных ключей. sort() — детерминированный порядок.
+      for (const file of fs.readdirSync(PUBLIC_KEYS_DIR).sort()) {
         if (file.endsWith('.pem') || file.endsWith('.pub')) {
-          keys.set(file.replace(/\.(pem|pub)$/, ''), fs.readFileSync(path.join(PUBLIC_KEYS_DIR, file)));
+          try {
+            keys.set(file.replace(/\.(pem|pub)$/, ''), fs.readFileSync(path.join(PUBLIC_KEYS_DIR, file)));
+          } catch {
+            console.warn(`⚠️  Не удалось прочитать публичный ключ: ${file}`);
+          }
         }
       }
     }
@@ -1312,8 +1318,27 @@ function regulatoryChecklistInvariantErrors(data) {
   return errors;
 }
 
+// execution_metrics: per-stage model/provider (PR #64) — схема гарантирует
+// minLength: 1, но строка из пробелов проходит схему; stage_code обязателен.
+function executionMetricsInvariantErrors(data) {
+  const errors = [];
+  const stages = Array.isArray(data.stage_metrics) ? data.stage_metrics : [];
+  stages.forEach((stage, index) => {
+    if (!stage.stage_code?.trim()) {
+      errors.push(`stage_metrics[${index}].stage_code must be non-empty after trim`);
+    }
+    for (const field of ['model', 'provider']) {
+      if (stage[field] !== undefined && (typeof stage[field] !== 'string' || !stage[field].trim())) {
+        errors.push(`stage_metrics[${index}].${field} must be non-empty after trim`);
+      }
+    }
+  });
+  return errors;
+}
+
 const invariantChecks = {
   execution_plan: executionPlanInvariantErrors,
+  execution_metrics: executionMetricsInvariantErrors,
   evaluation_report: evaluationReportInvariantErrors,
   legal_compliance_report: legalComplianceInvariantErrors,
   orchestration_output: orchestrationOutputInvariantErrors,
@@ -1366,16 +1391,42 @@ for (const example of examples) {
 
 let failed = 0;
 const projectIdsByExample = new Map();
+let validatedExamples = 0;
+let referenceOnlyExamples = 0;
+// Примеры без валидного контракта (standalone-снимки и сокращённые фрагменты,
+// показывающие только размещение legal_contour): у них нет схемы, против
+// которой они проходили бы валидацию, поэтому они честно перечислены здесь,
+// а не пропускаются молча по NO SCHEMA. Всё остальное без схемы — ошибка.
+// Если владелец добавит контракты для actualization-форм, файлы нужно
+// убрать из этого списка (см. docs/code-review-2026-12-15.md, H3).
+const REFERENCE_ONLY_EXAMPLES = new Set([
+  'legal_contour_snapshot.example.json',
+  'execution_plan.with_contour.example.json',
+  'product_strategy.with_contour.example.json',
+  'research_output.legal_contour_actualization.example.json',
+  'research_task.legal_contour_actualization.example.json',
+]);
+// Варианты базового примера (тот же контракт + legal_contour): валидируем
+// против базовой схемы, а не пропускаем по NO SCHEMA.
+const EXAMPLE_VARIANT_SUFFIX = /\.(with_contour|legal_contour_actualization)$/;
 
 for (const example of examples) {
-  const base = example.replace('.example.json', '');
+  const base = example.replace('.example.json', '').replace(EXAMPLE_VARIANT_SUFFIX, '');
   const examplePath = path.join(examplesDir, example);
   const validate = validators.get(base);
 
-  if (!validate) {
-    console.warn(`NO SCHEMA  ${examplePath} (no corresponding schema — example is reference-only)`);
+  if (REFERENCE_ONLY_EXAMPLES.has(example)) {
+    referenceOnlyExamples += 1;
+    console.warn(`REFERENCE-ONLY  ${examplePath} (no contract schema by design, see REFERENCE_ONLY_EXAMPLES)`);
     continue;
   }
+
+  if (!validate) {
+    failed += 1;
+    console.error(`NO SCHEMA  ${examplePath} (no schema for base "${base}" and not in reference-only allowlist)`);
+    continue;
+  }
+  validatedExamples += 1;
 
   const data = JSON.parse(fs.readFileSync(examplePath, 'utf8'));
 
@@ -1576,7 +1627,7 @@ if (selfTestMode) {
   await runSelfTest(validators, invariantChecks);
 }
 
-console.log(`\nAll ${examples.length} examples are valid and covered by schemas.`);
+console.log(`\nValidated ${validatedExamples} of ${examples.length} examples (${referenceOnlyExamples} reference-only without schema); all validated examples are valid.`);
 console.log(`All ${skillBlocks} marked skill contract blocks are valid.`);
 
 async function runSelfTest(validators, invariantChecks) {

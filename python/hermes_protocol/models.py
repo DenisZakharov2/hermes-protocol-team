@@ -90,7 +90,7 @@ class TimestampISO(RootModel[AwareDatetime]):
     Временная метка в ISO 8601 (UTC)
     """
 class VersionString(RootModel[str]):
-    root: Annotated[str, Field(examples=['5.2.0'], pattern='^\\d+\\.\\d+\\.\\d+$')]
+    root: Annotated[str, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')]
     """
     Семантическая версия (MAJOR.MINOR.PATCH)
     """
@@ -367,7 +367,7 @@ class ExecutionPlan(BaseModel):
     """
     Уникальный идентификатор проекта (UPPER_SNAKE_CASE)
     """
-    plan_version: Annotated[str, Field(examples=['5.2.0'], pattern='^\\d+\\.\\d+\\.\\d+$')]
+    plan_version: Annotated[str, Field(examples=['5.5.0'], pattern='^\\d+\\.\\d+\\.\\d+$')]
     """
     Семантическая версия (MAJOR.MINOR.PATCH)
     """

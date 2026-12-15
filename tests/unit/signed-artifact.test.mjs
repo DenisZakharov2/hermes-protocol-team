@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  canonicalizeJson,
   computeContentHash,
   verifySignedArtifact,
   createSignedArtifact,
@@ -80,5 +81,33 @@ describe('signed-artifact (v5.0.0 provenance)', () => {
     const result = verifySignedArtifact(null, publicKeys);
     expect(result.valid).toBe(false);
     expect(result.trust_level).toBe('untrusted');
+  });
+
+  it('rejects an unsigned artifact even when the hash matches (no silent trust upgrade)', () => {
+    const artifact = { project_id: 'TEST' };
+    const unsigned = {
+      artifact,
+      artifact_type: 'research_output',
+      producer_agent_id: 'hermes-orchestrator',
+      content_hash: computeContentHash(artifact),
+      trust_level: 'signed-and-verified',
+    };
+    const result = verifySignedArtifact(unsigned, publicKeys);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('signature missing'))).toBe(true);
+    expect(result.trust_level).toBe('untrusted');
+  });
+
+  it('canonicalizeJson rejects non-JSON values instead of colliding them', () => {
+    expect(() => canonicalizeJson({ a: undefined })).toThrow(TypeError);
+    expect(() => canonicalizeJson({ a: NaN })).toThrow(TypeError);
+    expect(() => canonicalizeJson({ a: Infinity })).toThrow(TypeError);
+    expect(() => canonicalizeJson({ a: 10n })).toThrow(TypeError);
+    expect(() => canonicalizeJson({ a: new Date() })).toThrow(TypeError);
+    expect(() => canonicalizeJson({ a: new Map() })).toThrow(TypeError);
+    const circular = { a: 1 };
+    circular.self = circular;
+    expect(() => canonicalizeJson(circular)).toThrow(/circular/);
+    expect(() => computeContentHash(null)).toThrow(TypeError);
   });
 });

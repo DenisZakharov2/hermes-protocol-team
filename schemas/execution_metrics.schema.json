@@ -34,7 +34,7 @@
         "additionalProperties": false,
         "properties": {
           "stage_code": {
-            "type": "string",
+            "$ref": "urn:hermes-protocol:schemas:execution_plan.schema.json#/definitions/StageCode",
             "description": "Код этапа конвейера (например, RESEARCH, QUALITY_AUDIT)."
           },
           "agent_id": {

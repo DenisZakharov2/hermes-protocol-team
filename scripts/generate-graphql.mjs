@@ -22,6 +22,8 @@ import { repoRoot } from './lib/repo-root.mjs';
 const REPO_ROOT = repoRoot;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const outputDir = path.join(REPO_ROOT, 'docs');
+// Версия в заголовке — из package.json (единственный источник), не хардкод.
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version;
 
 function listSchemaFiles(dir, base = '') {
   const result = [];
@@ -326,7 +328,7 @@ function generateGraphQLSchema() {
   // Build the SDL
   let sdl = `# Hermes Protocol GraphQL Schema
 # Generated from JSON schemas
-# Version: 4.2.0
+# Version: ${PACKAGE_VERSION}
 
 # =============================================================================
 # CUSTOM SCALARS

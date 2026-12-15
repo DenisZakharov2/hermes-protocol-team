@@ -124,6 +124,11 @@ async function main() {
     await walkDir(dir);
   }
 
+  if (total === 0) {
+    console.error('\nMermaid validation failed: no diagrams found (docs/diagrams/ empty or renamed?).');
+    process.exit(1);
+  }
+
   if (failed > 0) {
     console.error(`\nMermaid validation failed: ${failed} of ${total} diagram(s) have invalid syntax.`);
     process.exit(1);

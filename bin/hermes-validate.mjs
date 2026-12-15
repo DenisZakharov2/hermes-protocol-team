@@ -108,6 +108,8 @@ const ARTIFACT_SCHEMA_BY_TYPE = {
   product_strategy_json: 'product_strategy',
   legal_compliance_report: 'legal_compliance_report',
   synthesist_output: 'synthesist_output',
+  clarification_questions_json: 'clarification_questions',
+  clarification_answers_json: 'clarification_answers',
 };
 
 const NON_JSON_ARTIFACT_TYPES = new Set([
@@ -257,6 +259,41 @@ for (const example of exampleFiles) {
 }
 
 // ===== Invariant check functions (copied from validate-json.mjs) =====
+// ПАРИТЕТ: инварианты здесь вручную зеркалят scripts/validate-json.mjs.
+// Любое новое правило в validate-json.mjs нужно продублировать сюда —
+// тесты tests/unit/cli-validate.test.mjs гоняют invalid-фикстуры через оба
+// валидатора и падают при расхождении вердиктов.
+
+// === LEGAL CONTOUR INVARIANT === (общий helper; в validate-json.mjs этот
+// блок продублирован в четырёх функциях — номера ошибок совпадают)
+function legalContourErrors(data) {
+  const errors = [];
+  if (!data.legal_contour) return errors;
+  if (!data.legal_contour.version?.trim()) {
+    errors.push('legal_contour.version must be non-empty');
+  }
+  if (!data.legal_contour.as_of_date?.trim()) {
+    errors.push('legal_contour.as_of_date must be non-empty');
+  } else {
+    const asOf = new Date(data.legal_contour.as_of_date);
+    if (isNaN(asOf.getTime())) {
+      errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is not a valid date`);
+    } else {
+      const now = new Date();
+      const diffDays = (now - asOf) / (1000 * 60 * 60 * 24);
+      if (diffDays > 14) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is older than 14 days (${Math.round(diffDays)} days)`);
+      }
+      if (diffDays < 0) {
+        errors.push(`legal_contour.as_of_date "${data.legal_contour.as_of_date}" is in the future`);
+      }
+    }
+  }
+  if (!data.legal_contour.sources_checked_at?.trim()) {
+    errors.push('legal_contour.sources_checked_at must be non-empty');
+  }
+  return errors;
+}
 
 function executionPlanInvariantErrors(data, orchestrationOutput) {
   const errors = [];
@@ -293,6 +330,17 @@ function executionPlanInvariantErrors(data, orchestrationOutput) {
   ) {
     errors.push('approval.approved_by_human must be true only when approval.status is APPROVED');
   }
+
+  // Per-stage model/provider routing overrides (PR #64): trim-инвариант, как в validate-json.mjs
+  for (const stage of stages) {
+    for (const field of ['model', 'provider']) {
+      if (stage[field] !== undefined && (typeof stage[field] !== 'string' || !stage[field].trim())) {
+        errors.push(`${stage.stage_code}.${field} must be non-empty after trim`);
+      }
+    }
+  }
+
+  errors.push(...legalContourErrors(data));
 
   // Mandatory pipeline checks
   const mandatoryCodes = MANDATORY_PIPELINE.map((p) => p.stage_code);
@@ -466,6 +514,37 @@ function legalComplianceInvariantErrors(data) {
     }
   });
 
+  errors.push(...legalContourErrors(data));
+
+  // source_url/effective_date в compliance_audit.items — allow-list + дата
+  audit.forEach((item, index) => {
+    const sourceUrl = item.source_url;
+    if (typeof sourceUrl === 'string' && sourceUrl.length > 0) {
+      let parsed;
+      try {
+        parsed = new URL(sourceUrl);
+      } catch {
+        errors.push(`compliance_audit[${index}].source_url is not a valid URL`);
+      }
+      if (parsed) {
+        const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
+        if (!isAllowedSourceHost(host)) {
+          errors.push(`compliance_audit[${index}].source_url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`);
+        }
+        if (parsed.protocol !== 'https:') {
+          errors.push(`compliance_audit[${index}].source_url must use HTTPS`);
+        }
+      }
+    }
+    const effDate = item.effective_date;
+    if (typeof effDate === 'string' && effDate.length > 0) {
+      const d = new Date(effDate);
+      if (isNaN(d.getTime())) {
+        errors.push(`compliance_audit[${index}].effective_date "${effDate}" is not a valid date`);
+      }
+    }
+  });
+
   return errors;
 }
 
@@ -533,6 +612,8 @@ function productStrategyInvariantErrors(data) {
       );
     }
   }
+
+  errors.push(...legalContourErrors(data));
 
   return errors;
 }
@@ -738,9 +819,14 @@ function loadPublicKeys() {
   const keys = new Map();
   try {
     if (fs.existsSync(PUBLIC_KEYS_DIR)) {
-      for (const file of fs.readdirSync(PUBLIC_KEYS_DIR)) {
+      // Per-file try/catch + sort(): один нечитаемый ключ не отменяет остальные.
+      for (const file of fs.readdirSync(PUBLIC_KEYS_DIR).sort()) {
         if (file.endsWith('.pem') || file.endsWith('.pub')) {
-          keys.set(file.replace(/\.(pem|pub)$/, ''), fs.readFileSync(path.join(PUBLIC_KEYS_DIR, file)));
+          try {
+            keys.set(file.replace(/\.(pem|pub)$/, ''), fs.readFileSync(path.join(PUBLIC_KEYS_DIR, file)));
+          } catch {
+            console.warn(`⚠️  Не удалось прочитать публичный ключ: ${file}`);
+          }
         }
       }
     }
@@ -794,8 +880,39 @@ function signedArtifactInvariantErrors(data) {
   return errors;
 }
 
+// Per-agent model/provider routing (agent_manifest), зеркало validate-json.mjs
+function agentManifestInvariantErrors(data) {
+  const errors = [];
+  for (const field of ['model', 'provider']) {
+    if (data?.[field] !== undefined && (typeof data[field] !== 'string' || !data[field].trim())) {
+      errors.push(`${field} must be non-empty after trim`);
+    }
+  }
+  return errors;
+}
+
+// execution_metrics: per-stage model/provider trim + stage_code (зеркало validate-json.mjs)
+function executionMetricsInvariantErrors(data) {
+  const errors = [];
+  const stages = Array.isArray(data.stage_metrics) ? data.stage_metrics : [];
+  stages.forEach((stage, index) => {
+    if (!stage.stage_code?.trim()) {
+      errors.push(`stage_metrics[${index}].stage_code must be non-empty after trim`);
+    }
+    for (const field of ['model', 'provider']) {
+      if (stage[field] !== undefined && (typeof stage[field] !== 'string' || !stage[field].trim())) {
+        errors.push(`stage_metrics[${index}].${field} must be non-empty after trim`);
+      }
+    }
+  });
+  return errors;
+}
+
 const invariantChecks = {
   execution_plan: executionPlanInvariantErrors,
+  execution_metrics: executionMetricsInvariantErrors,
+  agent_manifest: agentManifestInvariantErrors,
+  regulatory_checklist: regulatoryChecklistInvariantErrors,
   evaluation_report: evaluationReportInvariantErrors,
   legal_compliance_report: legalComplianceInvariantErrors,
   orchestration_output: orchestrationOutputInvariantErrors,
@@ -858,6 +975,44 @@ function evalRequestInvariantErrors(data, validators) {
   return errors;
 }
 
+function regulatoryChecklistInvariantErrors(data) {
+  const errors = [];
+  const items = Array.isArray(data.checklist_items) ? data.checklist_items : [];
+
+  errors.push(...legalContourErrors(data));
+
+  // source_url/effective_date в checklist_items — allow-list + дата
+  items.forEach((item, index) => {
+    const sourceUrl = item.source_url;
+    if (typeof sourceUrl === 'string' && sourceUrl.length > 0) {
+      let parsed;
+      try {
+        parsed = new URL(sourceUrl);
+      } catch {
+        errors.push(`checklist_items[${index}].source_url is not a valid URL`);
+      }
+      if (parsed) {
+        const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
+        if (!isAllowedSourceHost(host)) {
+          errors.push(`checklist_items[${index}].source_url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`);
+        }
+        if (parsed.protocol !== 'https:') {
+          errors.push(`checklist_items[${index}].source_url must use HTTPS`);
+        }
+      }
+    }
+    const effDate = item.effective_date;
+    if (typeof effDate === 'string' && effDate.length > 0) {
+      const d = new Date(effDate);
+      if (isNaN(d.getTime())) {
+        errors.push(`checklist_items[${index}].effective_date "${effDate}" is not a valid date`);
+      }
+    }
+  });
+
+  return errors;
+}
+
 function flightLogInvariantErrors(data, validators, orchestrationOutput) {
   const errors = [];
   const entries = Array.isArray(data.entries) ? data.entries : [];
@@ -906,6 +1061,26 @@ function flightLogInvariantErrors(data, validators, orchestrationOutput) {
       errors.push(`${counterField} 3 failed without escalation`);
     }
   }
+
+  // model/provider — непустые после trim (PR #64); legal_contour-поля — типы/даты.
+  // Отдельный цикл: основной выше пропускает записи без счётчиков (continue).
+  entries.forEach((entry, index) => {
+    if (entry.legal_contour_version !== undefined && typeof entry.legal_contour_version !== 'string') {
+      errors.push(`entries[${index}].legal_contour_version must be a string`);
+    }
+    if (entry.legal_check_as_of !== undefined) {
+      const d = new Date(entry.legal_check_as_of);
+      if (isNaN(d.getTime())) {
+        errors.push(`entries[${index}].legal_check_as_of "${entry.legal_check_as_of}" is not a valid date`);
+      }
+    }
+    if (entry.model !== undefined && (typeof entry.model !== 'string' || !entry.model.trim())) {
+      errors.push(`entries[${index}].model must be non-empty after trim`);
+    }
+    if (entry.provider !== undefined && (typeof entry.provider !== 'string' || !entry.provider.trim())) {
+      errors.push(`entries[${index}].provider must be non-empty after trim`);
+    }
+  });
 
   return errors;
 }
@@ -967,8 +1142,10 @@ async function readInput(filePath) {
       process.stdin.on('end', () => {
         try {
           resolve(JSON.parse(data));
-        } catch (e) {
-          reject(new Error(`Invalid JSON from stdin: ${e.message}`));
+        } catch {
+          // Без excerpt из текста ошибки: Node включает фрагмент входного
+          // текста в сообщение, а CLI может оборачиваться сервисом.
+          reject(new Error('Invalid JSON from stdin'));
         }
       });
       process.stdin.on('error', reject);
@@ -982,15 +1159,19 @@ async function readInput(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
   try {
     return JSON.parse(content);
-  } catch (e) {
-    throw new Error(`Invalid JSON in ${filePath}: ${e.message}`);
+  } catch {
+    throw new Error(`Invalid JSON in ${filePath}`);
   }
 }
 
 function validateArtifact(data, schemaName, outputJson) {
   const validate = validators.get(schemaName);
   if (!validate) {
-    return { ok: false, exitCode: 3, errors: [`Unknown schema: ${schemaName}`] };
+    const errors = [`Unknown schema: ${schemaName}`];
+    if (!outputJson) {
+      for (const err of errors) console.error(`❌ ${err}`);
+    }
+    return { ok: false, exitCode: 3, errors };
   }
 
   // Schema validation
@@ -1169,21 +1350,46 @@ async function main() {
     process.exit(0);
   }
 
-  const jsonOutput = args.includes('--json');
-  const schemaFlagIndex = args.indexOf('--schema');
-  const schemaArg = schemaFlagIndex !== -1 ? args[schemaFlagIndex + 1] : null;
+  // Строгий парсер аргументов: --schema потребляет следующее значение,
+  // дубли и неизвестные флаги — usage error (exit 3), а не молчаливый fallback.
+  let jsonOutput = false;
+  let schemaName = null;
+  const positionals = [];
+  const usageError = (message) => {
+    if (jsonOutput) {
+      console.error(JSON.stringify({ ok: false, exitCode: 3, errors: [message] }));
+    } else {
+      console.error(`❌ ${message}`);
+    }
+    process.exit(3);
+  };
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--json') {
+      jsonOutput = true;
+    } else if (arg === '--schema') {
+      if (schemaName !== null) usageError('duplicate --schema option');
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('--')) usageError('--schema requires a value');
+      schemaName = next;
+      i += 1;
+    } else if (arg.startsWith('--schema=')) {
+      if (schemaName !== null) usageError('duplicate --schema option');
+      schemaName = arg.slice('--schema='.length);
+      if (!schemaName) usageError('--schema= requires a non-empty value');
+    } else if (arg === '--') {
+      positionals.push(...args.slice(i + 1));
+      break;
+    } else if (arg.startsWith('--')) {
+      usageError(`unknown option: ${arg}`);
+    } else {
+      positionals.push(arg);
+    }
+  }
+  if (positionals.length > 1) usageError(`expected exactly one input file, got ${positionals.length}`);
 
-  // Filter out flags to get file path
-  const filteredArgs = args.filter((arg, index) => {
-    if (arg === '--json') return false;
-    if (arg === '--schema') return false;
-    if (schemaFlagIndex !== -1 && index === schemaFlagIndex + 1) return false;
-    return true;
-  });
+  const filePath = positionals[0] || '-';
 
-  const filePath = filteredArgs[0] || '-';
-
-  let schemaName = schemaArg;
   let data;
 
   try {

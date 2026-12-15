@@ -14,6 +14,20 @@
  *   endPipelineSpan(span, 'SUCCESS');
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Версия трейсера — из package.json, а не захардкоженная копия.
+const PROTOCOL_VERSION = (() => {
+  try {
+    const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json');
+    return JSON.parse(readFileSync(pkgPath, 'utf8')).version;
+  } catch {
+    return 'unknown';
+  }
+})();
+
 let tracer = null;
 let sdk = null;
 
@@ -54,7 +68,7 @@ export function initTracer(options = {}) {
 
   sdk.start();
   const { trace } = require('@opentelemetry/api');
-  tracer = trace.getTracer(OTEL_SERVICE_NAME, '5.0.0');
+  tracer = trace.getTracer(OTEL_SERVICE_NAME, PROTOCOL_VERSION);
   return tracer;
 }
 
@@ -62,7 +76,7 @@ export function getTracer() {
   if (tracer) return tracer;
   if (!isAvailable()) return null;
   const { trace } = require('@opentelemetry/api');
-  tracer = trace.getTracer(OTEL_SERVICE_NAME, '5.0.0');
+  tracer = trace.getTracer(OTEL_SERVICE_NAME, PROTOCOL_VERSION);
   return tracer;
 }
 

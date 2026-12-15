@@ -104,13 +104,13 @@ MVP-симулятор для end-to-end прогона 11-этапного Mand
 npm ci
 
 # Прогон полного пайплайна от execution_request.json
-npx simulate-pipeline examples/execution_request.example.json --output-dir ./my-simulation
+node scripts/simulate-pipeline.mjs examples/execution_request.example.json --output-dir ./my-simulation
 
 # Чтение из stdin
-cat execution_request.json | npx simulate-pipeline --output-dir ./sim-out
+cat execution_request.json | node scripts/simulate-pipeline.mjs --output-dir ./sim-out
 
 # Машинный вывод (JSON с метриками)
-npx simulate-pipeline examples/execution_request.example.json --json
+node scripts/simulate-pipeline.mjs examples/execution_request.example.json --json
 ```
 
 **Этапы (11 обязательных):**
@@ -158,13 +158,13 @@ npx simulate-pipeline examples/execution_request.example.json --json
 
 ## TypeScript типы из JSON Schema (`generate:types`)
 
-Все 21 контрактные JSON-схемы имеют сгенерированные TypeScript объявления (`.d.ts`):
+Сгенерированные TypeScript объявления (`.d.ts`) есть для 23 из 28 контрактных схем (генератор пока не покрывает `agent_manifest`, `execution_metrics`, `jurisdiction_profile`, `precedent`, `signed_artifact`):
 
 ```bash
 # Генерация типов (создаёт/обновляет папку types/)
 npm run generate:types
 
-# Результат: 21 файл в types/
+# Результат: 23 файла в types/
 ls types/
 # agent_tuning_log.d.ts
 # ba_input_contract.d.ts
@@ -198,7 +198,7 @@ import { ProductStrategyJson } from './types/product_strategy';
 // ... и остальные
 ```
 
-> **Важно:** Типы генерируются из JSON Schema автоматически. Не редактируйте `.d.ts` файлы вручную — правьте схемы в `schemas/` и перезапустите `npm run generate:types`. Папка `types/` в `.gitignore` (генерируется в CI).
+> **Важно:** Типы генерируются из JSON Schema автоматически. Не редактируйте `.d.ts` файлы вручную — правьте схемы в `schemas/` и перезапустите `npm run generate:types`. Папка `types/` в `.gitignore`: это локальный артефакт сборки, в CI типы не генерируются и не проверяются на свежесть.
 
 ---
 
@@ -207,19 +207,23 @@ import { ProductStrategyJson } from './types/product_strategy';
 Инструмент для верификации соответствия JSON-схем и документов скиллов:
 
 ```bash
-# Запуск проверки
-npx check-schema-skill-sync
+# Запуск проверки (скрипт репозитория; npm-пакета с этим bin в registry нет)
+node scripts/check-schema-skill-sync.mjs
 
 # Машинный вывод
-npx check-schema-skill-sync --json
+node scripts/check-schema-skill-sync.mjs --json
 ```
 
 **Что проверяется:**
 
-1. Каждое поле `required` в схеме задокументировано в выходном контракте соответствующего скилла
-2. Каждый выходной контракт в скилле ссылается на существующую схему
-3. Каждый входной контракт в скилле ссылается на существующую схему
-4. Схемы без производящих скиллов (warning)
+1. Каждый выходной контракт в скилле ссылается на существующую схему
+2. Каждый входной контракт в скилле ссылается на существующую схему
+3. Схемы без производящих скиллов (warning)
+
+> Проверка «каждое required-поле схемы задокументировано в скилле» этим
+> инструментом не выполняется (известный долг, см. code-review от
+> 2026-12-15); фактическую сверку JSON-контрактов скиллов со схемами даёт
+> механизм маркеров `<!-- validate-json: ... -->` в `npm run validate:json`.
 
 **Коды выхода:**
 
@@ -247,8 +251,8 @@ npx check-schema-skill-sync --json
 │   ├── schemas-reference.md # Справочник JSON-схем (генерируется из schemas/)
 │   ├── MAINTAINERS.md       # Настройки GitHub, защита ветки, релизы
 │   └── diagrams/            # Mermaid: architecture, DAG, memory, quality, self-healing
-├── examples/                # 21 сквозной пример проекта SAV_DEP_2026_01 + шаблон итогового отчёта
-├── schemas/                 # 21 контрактная схема Draft-07 + 1 общий файл определений
+├── examples/                # 35 примеров проекта SAV_DEP_2026_01 (30 валидируются против схем, 5 reference-only) + шаблон итогового отчёта
+├── schemas/                 # 28 контрактных схем Draft-07 + 1 общий файл определений
 ├── scripts/                 # validate-json, check-mermaid, generate-docs, init-memory, sync-version
 ├── skills/                  # 7 SKILL.md (операционные инструкции агентов)
 ├── memory/                  # Шаблон памяти команды (.gitkeep, без содержимого)

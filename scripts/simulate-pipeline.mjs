@@ -3,8 +3,8 @@
  * simulate-pipeline — Local orchestrator simulator (MVP)
  *
  * Usage:
- *   npx simulate-pipeline <execution_request.json> [--output-dir <dir>] [--mock-workers] [--json]
- *   cat execution_request.json | npx simulate-pipeline --output-dir ./sim-output
+ *   node scripts/simulate-pipeline.mjs <execution_request.json> [--output-dir <dir>] [--mock-workers] [--json]
+ *   cat execution_request.json | node scripts/simulate-pipeline.mjs --output-dir ./sim-output
  *
  * Simulates the full 11-stage MandatoryPipeline:
  *   PLAN_APPROVAL → RESEARCH → PRODUCT_STRATEGY → LEGAL_CONCEPT
@@ -23,6 +23,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import {
@@ -170,7 +171,9 @@ function randomDuration(min = 1000, max = 30000) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-// Create valid flight log entry matching schema
+// Create valid flight log entry matching schema. duration_ms/tokens_used/model
+// are REQUIRED per entry by flight_log.schema.json — defaults are filled here
+// (mock measurements) instead of being filtered out by the allow-list below.
 function createFlightLogEntry(eventType, phase, status, details, extras = {}) {
   const entry = {
     timestamp: nowISO(),
@@ -178,10 +181,19 @@ function createFlightLogEntry(eventType, phase, status, details, extras = {}) {
     event_type: eventType,
     status,
     details,
+    duration_ms: randomDuration(),
+    tokens_used: randomTokens(),
+    model: 'mock-model',
     ...extras,
   };
   // Only include fields allowed by schema
-  const allowedKeys = ['timestamp', 'phase', 'event_type', 'status', 'details', 'artifacts', 'self_healing_attempt', 'legal_iteration'];
+  const allowedKeys = [
+    'timestamp', 'phase', 'event_type', 'status', 'details',
+    'duration_ms', 'tokens_used', 'model', 'provider',
+    'artifacts', 'self_healing_attempt', 'legal_iteration',
+    'legal_contour_version', 'legal_check_as_of', 'retry_reason',
+    'sanitization_applied', 'original_prompt_hash',
+  ];
   const filtered = {};
   for (const key of allowedKeys) {
     if (entry[key] !== undefined) {
@@ -421,13 +433,29 @@ function writeArtifact(artifact, artifactName, outputDir, projectId) {
 // Main simulation function
 async function simulatePipeline(executionRequest, options = {}) {
   const {
-    outputDir = path.join(REPO_ROOT, 'sim-output'),
+    outputDir: requestedOutputDir = path.join(REPO_ROOT, 'sim-output'),
     useMockWorkers = true,
     jsonOutput = false,
   } = options;
 
   const projectId = executionRequest.project_id || 'SIM_PROJECT';
+  // project_id идёт в путь cases/{projectId}/... — только протоколный паттерн.
+  if (!/^[A-Z0-9_]+$/.test(projectId)) {
+    throw new Error(`invalid project_id "${projectId}": must match ^[A-Z0-9_]+$`);
+  }
   const artifactRoot = `cases/${projectId}/artifacts/`;
+
+  // --output-dir очищается рекурсивно: запрещаем корень ФС, домашний каталог,
+  // cwd и всё, что содержит корень репозитория (включая сам корень).
+  const outputDir = path.resolve(requestedOutputDir);
+  const forbiddenDirs = [path.parse(outputDir).root, os.homedir(), path.resolve(process.cwd())];
+  if (
+    forbiddenDirs.includes(outputDir) ||
+    outputDir === REPO_ROOT ||
+    REPO_ROOT.startsWith(outputDir + path.sep)
+  ) {
+    throw new Error(`refusing to use "${outputDir}" as --output-dir (protected directory)`);
+  }
 
   // Clean output directory
   if (fs.existsSync(outputDir)) {
@@ -537,7 +565,8 @@ async function simulatePipeline(executionRequest, options = {}) {
       // PHASE_END entry
       const stageDuration = Date.now() - stageStartTime;
       const stageTokens = randomTokens(500, 5000);
-      // Track metrics separately (flight_log schema doesn't allow duration_ms/tokens_used)
+      // Track stage aggregates for execution_metrics.json (per-entry
+      // duration_ms/tokens_used live in flight_log entries themselves)
       metricsTracker.stageDurations[stageCode] = stageDuration;
       metricsTracker.stageTokens[stageCode] = stageTokens;
       metricsTracker.totalDuration += stageDuration;
@@ -659,6 +688,29 @@ async function simulatePipeline(executionRequest, options = {}) {
   // Write metrics
   const metricsPath = path.join(outputDir, 'metrics.json');
   fs.writeFileSync(metricsPath, JSON.stringify(metrics, null, 2));
+
+  // Write execution_metrics.json (контрактный артефакт execution_metrics.schema.json)
+  const executionMetrics = {
+    project_id: projectId,
+    started_at: flightLog.entries[0]?.timestamp ?? nowISO(),
+    finished_at: nowISO(),
+    total_tokens: metricsTracker.totalTokens,
+    stage_metrics: Object.entries(stageResults).map(([stageCode, res]) => ({
+      stage_code: stageCode,
+      agent_id: STAGE_CONFIG[stageCode]?.agent ?? 'hermes-orchestrator',
+      duration_ms: metricsTracker.stageDurations[stageCode] ?? 0,
+      token_usage: {
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        total_tokens: metricsTracker.stageTokens[stageCode] ?? 0,
+        cached_tokens: 0,
+      },
+      status: res.ok ? 'SUCCESS' : 'FAILED',
+      retry_count: 0,
+      model: 'mock-model',
+    })),
+  };
+  writeArtifact(executionMetrics, 'execution_metrics.json', outputDir, projectId);
 
   await otelShutdown();
   console.log('\n✅ Pipeline simulation completed successfully!');

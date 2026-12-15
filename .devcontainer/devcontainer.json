@@ -1,8 +1,8 @@
 {
   "name": "Hermes Protocol Team",
   "build": {
-    "dockerfile": "../../Dockerfile",
-    "context": "../../"
+    "dockerfile": "../Dockerfile",
+    "context": ".."
   },
   "customizations": {
     "vscode": {

@@ -1,0 +1,20 @@
+# Зависимости и локальное окружение: в образе ставится чистый npm ci,
+# хостовые node_modules/.venv не должны его перезаписывать.
+node_modules
+.venv
+coverage
+types
+sim-output
+
+# VCS и секреты
+.git
+.env
+.env.*
+*.log
+.temp-*.json
+
+# Runtime-данные памяти (публичные ключи memory/keys/public нужны CLI и остаются)
+memory/cases
+memory/keys/private
+
+**/__pycache__

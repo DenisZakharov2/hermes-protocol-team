@@ -3,8 +3,9 @@ services:
     image: jaegertracing/all-in-one:1.58
     container_name: hermes-otel-collector
     ports:
-      - "4318:4318"
-      - "16686:16686"
+      # Только локальный доступ: OTLP-коллектор и Jaeger UI не светим в LAN
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:16686:16686"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:14269/api/services"]
       interval: 10s

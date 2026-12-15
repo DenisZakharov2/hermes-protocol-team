@@ -10,9 +10,12 @@ import path from 'node:path';
 import { compile } from 'json-schema-to-typescript';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { repoRoot } from './lib/repo-root.mjs';
 
-const SCHEMAS_DIR = path.resolve('./schemas');
-const OUTPUT_DIR = path.resolve('./types');
+// Пути от корня репозитория, а не от cwd: запуск из другого каталога не должен
+// молча ничего не генерировать (и создавать stray types/ в чужом месте).
+const SCHEMAS_DIR = path.join(repoRoot, 'schemas');
+const OUTPUT_DIR = path.join(repoRoot, 'types');
 
 // All schema files including definitions
 const ALL_SCHEMA_FILES = [
@@ -115,8 +118,9 @@ async function generateTypes() {
     for (const schemaFile of ALL_SCHEMA_FILES) {
       const schemaPath = path.join(SCHEMAS_DIR, schemaFile);
       if (!fs.existsSync(schemaPath)) {
-        console.warn(`⚠️  Пропуск: ${schemaFile} не найден`);
-        continue;
+        // Отсутствующая схема из манифеста — ошибка сборки, а не пропуск:
+        // warn+continue с exit 0 маскировал бы потерю типов.
+        throw new Error(`Схема из манифеста не найдена: ${schemaPath}`);
       }
       const schemaContent = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
       const resolved = resolveUrns(schemaContent, path.dirname(schemaPath));

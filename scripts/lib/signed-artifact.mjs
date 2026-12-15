@@ -11,22 +11,61 @@ import crypto from 'node:crypto';
  * Deterministic JSON stringify — recursively sorted keys, stable canonical form.
  * Production may swap in RFC 8785 (JCS).
  */
-export function canonicalizeJson(obj) {
-  if (obj === null || typeof obj !== 'object') {
+export function canonicalizeJson(obj, seen = new Set()) {
+  if (obj === null) {
+    return 'null';
+  }
+  const type = typeof obj;
+  if (type === 'string' || type === 'boolean') {
     return JSON.stringify(obj);
   }
-  if (Array.isArray(obj)) {
-    return `[${obj.map(canonicalizeJson).join(',')}]`;
+  if (type === 'number') {
+    if (!Number.isFinite(obj)) {
+      throw new TypeError(`cannot canonicalize non-finite number: ${obj}`);
+    }
+    return JSON.stringify(obj);
   }
-  const keys = Object.keys(obj).sort();
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalizeJson(obj[key])}`).join(',')}}`;
+  if (type !== 'object') {
+    // undefined/function/symbol/bigint have no JSON representation; silently
+    // serializing them (undefined) or colliding them (NaN -> null) would
+    // produce ambiguous hashes, so fail loudly instead.
+    throw new TypeError(`cannot canonicalize value of type ${type}`);
+  }
+  if (seen.has(obj)) {
+    throw new TypeError('cannot canonicalize circular structure');
+  }
+  seen.add(obj);
+  try {
+    if (Array.isArray(obj)) {
+      return `[${obj.map((item) => canonicalizeJson(item, seen)).join(',')}]`;
+    }
+    const proto = Object.getPrototypeOf(obj);
+    if (proto !== Object.prototype && proto !== null) {
+      throw new TypeError(
+        `cannot canonicalize non-plain object: ${obj.constructor?.name ?? 'unknown'}`
+      );
+    }
+    const keys = Object.keys(obj).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalizeJson(obj[key], seen)}`).join(',')}}`;
+  } finally {
+    seen.delete(obj);
+  }
 }
 
 /**
  * Compute content hash of an artifact (without signature fields).
  * Returns 'sha256:<hex>'.
+ *
+ * NOTE: the hash (and the signature over it) covers the inner `artifact`
+ * payload only. Envelope fields of signed_artifact (trust_level,
+ * producer_agent_id, produced_at, parent_hashes, artifact_type) are NOT
+ * authenticated by content_hash today — consumers must not treat them as
+ * signed. See docs/code-review-2026-12-15.md (F1) for the migration plan.
  */
 export function computeContentHash(artifact) {
+  if (artifact === null || typeof artifact !== 'object') {
+    throw new TypeError('artifact must be an object or array to compute content_hash');
+  }
   const copy = structuredClone(artifact);
   delete copy.signature;
   delete copy.content_hash;
@@ -54,8 +93,12 @@ export function verifySignedArtifact(signed, publicKeys = new Map()) {
     errors.push(`content_hash mismatch: expected ${expectedHash}, got ${signed.content_hash}`);
   }
 
-  // 2. Verify signature if present and keys available
-  if (signed.signature && publicKeys.size > 0) {
+  // 2. Verify signature. A missing signature must never yield valid:true —
+  // hash-only verification is reported as an error, not silently upgraded
+  // to a trust level.
+  if (!signed.signature) {
+    errors.push('signature missing: artifact is not signed');
+  } else if (publicKeys.size > 0) {
     const { algorithm, key_id, value } = signed.signature;
     const publicKey = publicKeys.get(key_id);
 

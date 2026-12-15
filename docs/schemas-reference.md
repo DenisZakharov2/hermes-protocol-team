@@ -81,7 +81,7 @@
 <!-- BEGIN GENERATED: common -->
 | Файл | Назначение | Определений |
 |---|---|---|
-| `common/definitions.schema.json` | Переиспользуемые определения типов для всех JSON-схем Hermes Protocol. Схемы ссылаются на них по абсолютному URN и якорю #/definitions/<Type&. | 27 |
+| `common/definitions.schema.json` | Переиспользуемые определения типов для всех JSON-схем Hermes Protocol. Схемы ссылаются на них по абсолютному URN и якорю #/definitions/&lt;Type&gt;. | 27 |
 <!-- END GENERATED: common -->
 
 ## Common Definitions File (Bilingual EN/RU)
