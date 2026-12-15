@@ -64,7 +64,10 @@ describe('bin/hermes-validate CLI', () => {
   });
 
   it('stale legal_contour in an external file is an error', () => {
-    const probePath = path.join(os.tmpdir(), `hermes-stale-probe-${process.pid}.json`);
+    // Случайный каталог в tmp (mkdtempSync), а не предсказуемое имя файла:
+    // то же правило js/insecure-temporary-file, что чинили в writeAtomic.
+    const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-stale-probe-'));
+    const probePath = path.join(probeDir, 'plan.json');
     try {
       const data = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'examples/execution_plan.example.json'), 'utf8'));
       data.legal_contour.as_of_date = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -73,7 +76,7 @@ describe('bin/hermes-validate CLI', () => {
       expect(exitCode).not.toBe(0);
       expect(stderr).toContain('older than 14 days');
     } finally {
-      fs.rmSync(probePath, { force: true });
+      fs.rmSync(probeDir, { recursive: true, force: true });
     }
   });
 
