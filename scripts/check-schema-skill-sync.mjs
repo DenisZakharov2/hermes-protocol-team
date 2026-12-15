@@ -1,6 +1,19 @@
 #!/usr/bin/env node
 /**
  * check-schema-skill-sync — Schema ↔ Skill synchronization checker
+ *
+ * Exit-code semantics: exit 1 only when errors > 0. Warnings never fail the
+ * run — they stay visible in the log so drift is seen without blocking CI.
+ *
+ * KNOWN WARNINGS (expected as of 2026-12-15, 21 total): every schema reports
+ * "has no producing skill (no skill documents it as output)" — agent_manifest,
+ * agent_tuning_log, ba_input_contract, brief_schema, clarification_answers,
+ * clarification_questions, eval_request, execution_metrics, execution_plan,
+ * execution_request, flight_log, it_landscape, jurisdiction_profile,
+ * legal_review_request, precedent, product_brief, project_aar,
+ * regulatory_checklist, research_plan, research_task, signed_artifact.
+ * This list should shrink over time — when a skill starts producing one of
+ * these, remove it from here; new warnings from other causes still need review.
  */
 import fs from 'node:fs';
 import path from 'node:path';

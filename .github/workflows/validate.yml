@@ -38,6 +38,10 @@ jobs:
         run: npm test
         timeout-minutes: 5
 
+      - name: Check schema ↔ skill sync
+        run: npm run validate:skill-sync
+        timeout-minutes: 2
+
       - name: Validate JSON examples, Mermaid diagrams and Markdown
         run: npm run validate
         timeout-minutes: 10
