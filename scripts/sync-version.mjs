@@ -520,9 +520,17 @@ const schemaVersion = `${minorVersion}.0`;
   const readmePath = path.join(process.cwd(), 'README.md');
   const readmeContent = fs.readFileSync(readmePath, 'utf8');
   const updatedReadme = readmeContent.replace(/(\*\*Конституция:\*\* \[Hermes_Protocol_Constitution\.md\]\(Hermes_Protocol_Constitution\.md\) \*\*v)\d+\.\d+\.\d+(\*\*)/, `$1${newVersion}$2`);
-  if (updatedReadme !== readmeContent) {
-    writeAtomic(readmePath, updatedReadme);
-    console.log(`✅ README.md Constitution version → ${newVersion}`);
+  // Заголовок «Новые возможности vX.Y.Z» в README: раньше не обновлялся
+  // синхронно и протухал к следующему релизу (handoff п.8).
+  const updatedHeading = updatedReadme.replace(/## Новые возможности v\d+\.\d+\.\d+/, `## Новые возможности v${newVersion}`);
+  if (updatedHeading !== readmeContent) {
+    writeAtomic(readmePath, updatedHeading);
+    if (updatedReadme !== readmeContent) {
+      console.log(`✅ README.md Constitution version → ${newVersion}`);
+    }
+    if (updatedHeading !== updatedReadme) {
+      console.log(`✅ README.md highlights heading → ${newVersion}`);
+    }
   }
 }
 
