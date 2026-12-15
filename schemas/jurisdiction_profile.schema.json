@@ -83,6 +83,7 @@
         "mask_phone": { "type": "boolean" },
         "mask_email": { "type": "boolean" }
       },
+      "additionalProperties": false,
       "description": "Правила маскирования персональных данных."
     },
     "version": {

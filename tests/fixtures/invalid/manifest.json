@@ -318,6 +318,11 @@
       "schema": "agent_manifest",
       "expectedErrorPattern": "provider must be non-empty after trim",
       "description": "Пробельный provider в манифесте агента: minLength схемы проходит, trim-инвариант отклоняет"
+    },
+    "execution-metrics-provider-blank.json": {
+      "schema": "execution_metrics",
+      "expectedErrorPattern": "stage_metrics\\[0\\]\\.provider must be non-empty after trim",
+      "description": "Пробельный provider в stage_metrics: minLength схемы проходит, trim-инвариант отклоняет"
     }
   }
 }

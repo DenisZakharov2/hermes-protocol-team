@@ -98,7 +98,7 @@ describe('cwd independence of repository scripts', () => {
       stdio: 'pipe',
     });
 
-    expect(output).toMatch(/All \d+ examples are valid and covered by schemas\./);
+    expect(output).toMatch(/Validated \d+ of \d+ examples \(\d+ reference-only without schema\); all validated examples are valid\./);
     expect(output).toContain('All 11 marked skill contract blocks are valid.');
     expect(fs.readdirSync(foreignDir)).toEqual([]);
   });

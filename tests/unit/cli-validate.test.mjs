@@ -1,44 +1,92 @@
 /**
  * Регрессионные тесты для bin/hermes-validate.mjs CLI.
  *
- * Проверяет, что валидатор принимает путь к примеру без обязательного флага --schema
- * (как Documented в TECHNICAL_README), и не портит поведение с --schema.
+ * Проверяет:
+ * - валидацию без обязательного флага --schema (infer по имени файла)
+ * - строгий парсер аргументов (висячий/дублирующийся --schema, неизвестные
+ *   флаги и лишние позиционные аргументы — usage error, exit 3)
+ * - паритет с scripts/validate-json.mjs: invalid-фикстуры PR #64 про
+ *   пробельные model/provider отклоняются обоими валидаторами
  *
  * Запуск: npx vitest run tests/unit/cli-validate.test.mjs
  */
 import { describe, it, expect } from 'vitest';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 const CLI = path.join(REPO_ROOT, 'bin/hermes-validate.mjs');
 
 function runCLI(args) {
-  return execSync(`node "${CLI}" ${args.join(' ')}`, {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-  });
+  try {
+    const stdout = execFileSync('node', [CLI, ...args], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { exitCode: 0, stdout, stderr: '' };
+  } catch (err) {
+    return { exitCode: err.status ?? -1, stdout: err.stdout ?? '', stderr: err.stderr ?? '' };
+  }
 }
 
 describe('bin/hermes-validate CLI', () => {
   it('validates a valid example without --schema flag', () => {
-    const stdout = runCLI(['examples/execution_plan.example.json']);
+    const { exitCode, stdout } = runCLI(['examples/execution_plan.example.json']);
+    expect(exitCode).toBe(0);
     expect(stdout).toContain('Valid: execution_plan');
   });
 
   it('validates a valid example with --schema flag', () => {
-    const stdout = runCLI(['examples/execution_plan.example.json', '--schema', 'execution_plan']);
+    const { exitCode, stdout } = runCLI(['examples/execution_plan.example.json', '--schema', 'execution_plan']);
+    expect(exitCode).toBe(0);
     expect(stdout).toContain('Valid: execution_plan');
   });
 
   it('validates signed_artifact example without --schema flag', () => {
-    const stdout = runCLI(['examples/signed_artifact.example.json']);
+    const { exitCode, stdout } = runCLI(['examples/signed_artifact.example.json']);
+    expect(exitCode).toBe(0);
     expect(stdout).toContain('Valid: signed_artifact');
   });
 
   it('rejects invalid fixture without --schema flag', () => {
-    expect(() =>
-      runCLI(['tests/fixtures/invalid/research-output-duplicate-source-id.json'])
-    ).toThrow();
+    const { exitCode } = runCLI(['tests/fixtures/invalid/research-output-duplicate-source-id.json']);
+    expect(exitCode).not.toBe(0);
+  });
+
+  it('rejects dangling --schema instead of silently inferring', () => {
+    const { exitCode, stderr } = runCLI(['examples/execution_plan.example.json', '--schema']);
+    expect(exitCode).toBe(3);
+    expect(stderr).toContain('--schema requires a value');
+  });
+
+  it('rejects duplicate --schema', () => {
+    const { exitCode, stderr } = runCLI([
+      'examples/execution_plan.example.json', '--schema', 'execution_plan', '--schema', 'flight_log',
+    ]);
+    expect(exitCode).toBe(3);
+    expect(stderr).toContain('duplicate --schema');
+  });
+
+  it('rejects unknown flags and extra positionals', () => {
+    expect(runCLI(['examples/execution_plan.example.json', '--bogus']).exitCode).toBe(3);
+    expect(runCLI(['examples/execution_plan.example.json', 'extra.json']).exitCode).toBe(3);
+  });
+
+  it('prints an error for an unknown schema in non-JSON mode', () => {
+    const { exitCode, stderr } = runCLI(['examples/execution_plan.example.json', '--schema', 'nope_schema']);
+    expect(exitCode).toBe(3);
+    expect(stderr).toContain('Unknown schema: nope_schema');
+  });
+
+  // Паритет с validate-json.mjs по PR #64 blank-фикстурам (code-review F2/H1).
+  it.each([
+    ['tests/fixtures/invalid/plan-model-blank.json', 'execution_plan', 'model must be non-empty'],
+    ['tests/fixtures/invalid/agent-manifest-provider-blank.json', 'agent_manifest', 'provider must be non-empty'],
+    ['tests/fixtures/invalid/execution-metrics-provider-blank.json', 'execution_metrics', 'provider must be non-empty'],
+  ])('rejects blank routing fixture %s', (fixture, schema, pattern) => {
+    const { exitCode, stderr } = runCLI([fixture, '--schema', schema]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(pattern);
   });
 });
