@@ -26,11 +26,11 @@ afterEach(() => {
 });
 
 describe('writeAtomic — базовое поведение', () => {
-  it('записывает содержимое и не оставляет .tmp-файл', () => {
+  it('записывает содержимое и не оставляет tmp-файл', () => {
     writeAtomic(target, '{"version": "1.0.0"}');
 
     expect(fs.readFileSync(target, 'utf8')).toBe('{"version": "1.0.0"}');
-    expect(fs.existsSync(`${target}.tmp`)).toBe(false);
+    expect(fs.readdirSync(dir)).toEqual(['target.json']);
   });
 
   it('перезаписывает существующий файл и сохраняет его права', () => {
@@ -51,18 +51,38 @@ describe('writeAtomic — базовое поведение', () => {
 });
 
 describe('writeAtomic — краш между записью tmp и rename (review M1)', () => {
-  it('забытый .tmp после краша не портит целевой файл', () => {
-    // Симуляция краша: процесс успел записать tmp и умер до rename
+  it('забытый tmp после краша не портит целевой файл', () => {
+    // Симуляция краша: процесс успел записать tmp и умер до rename.
+    // Имя с суффиксом непредсказуемо, поэтому файл от «чужого» процесса
+    // просто лежит рядом и не должен влиять на запись.
     fs.writeFileSync(target, 'original');
-    fs.writeFileSync(`${target}.tmp`, 'half-written-garbage');
+    const staleTmp = `${target}.tmp-1-deadbeef-dead-beef-dead-beefdeadbeef`;
+    fs.writeFileSync(staleTmp, 'half-written-garbage');
 
     // Целевой файл в момент краша не тронут
     expect(fs.readFileSync(target, 'utf8')).toBe('original');
 
-    // Повторный запуск поверх забытого tmp завершается корректно
+    // Повторная запись завершается корректно и не оставляет СВОИ tmp-файлы
     writeAtomic(target, 'new');
     expect(fs.readFileSync(target, 'utf8')).toBe('new');
-    expect(fs.existsSync(`${target}.tmp`)).toBe(false);
+    const leftovers = fs.readdirSync(dir).filter((f) => f.includes('.tmp-'));
+    expect(leftovers).toEqual([path.basename(staleTmp)]);
+  });
+
+  it('предсказуемый ${path}.tmp не используется: подложенный симлинк не перезаписывает victim', () => {
+    // Регрессия handoff 2026-12-15 по PR #67: старый writeAtomic писал в
+    // `${path}.tmp` обычным writeFileSync и следовал за заранее подложенным
+    // симлинком на чужой файл. Новый tmp — случайный суффикс + флаг 'wx'.
+    const victim = path.join(dir, 'victim.txt');
+    fs.writeFileSync(target, 'original-target');
+    fs.writeFileSync(victim, 'VICTIM-ORIGINAL');
+    fs.symlinkSync(victim, `${target}.tmp`);
+
+    writeAtomic(target, 'new');
+
+    expect(fs.readFileSync(victim, 'utf8')).toBe('VICTIM-ORIGINAL');
+    expect(fs.readFileSync(target, 'utf8')).toBe('new');
+    expect(fs.lstatSync(target).isSymbolicLink()).toBe(false);
   });
 
   it('при ошибке записи ошибка пробрасывается, целевой файл не меняется', () => {

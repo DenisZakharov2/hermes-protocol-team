@@ -1,18 +1,31 @@
 /**
  * Reference-модуль детекции инъекций и нормализации пользовательского ввода
- * `user_prompt` → `sanitized_user_prompt`.
+ * `user_prompt` (результат обычно пишется оркестратором в поле
+ * `sanitized_user_prompt` артефакта — это имя поля схемы, а не этого модуля).
  *
- * review-hermes.md M2 (высокий приоритет): сейчас санитизация декларирована только в
+ * review-hermes.md M2 (высокий приоритет): сейчас нормализация декларирована только в
  * скилле оркестратора, без reference-реализации. Каждый runtime реализует по-своему (или не
- * реализует). Этот модуль — единый, проверяемый эталон очистки.
+ * реализует). Этот модуль — единый, проверяемый эталон нормализации и детекции.
  *
- * M4 (review v5.5.0): модуль — детектор, а не удалятор. Найденный injection-текст
- * НЕ вырезается: потребитель обязан проверить `wasSanitized`/`appliedRules` и
- * рассмотреть запрос вручную до передачи воркеру. Имя модуля отражает это честно
- * (ранее — `sanitize-prompt.mjs`).
+ * M4 (review v5.5.0): модуль — детектор, а не удалятор и не «санитизатор» в смысле
+ * удаления payload. Найденный injection-текст НЕ вырезается: потребитель обязан
+ * проверить `injectionDetected`/`appliedRules` и рассмотреть запрос вручную до
+ * передачи воркеру. Имена модуля, экспорта и полей результата отражают это честно
+ * (ранее — `sanitize-prompt.mjs`, `sanitizeUserPrompt`, поля
+ * `sanitized`/`wasSanitized`; переименование полей — в PR #67 по handoff 2026-12-15).
+ *
+ * Известные ограничения детекции (долг по M4, НЕ исправлены этим модулем):
+ * кириллическая «о» и прочие омоглифы, fullwidth-символы, разрезание surrogate
+ * pair при обрезке до maxLength. См. `docs/code-review-2026-12-15.md` (M4).
  *
  * Функция `detectPromptInjection` чистая: не зависит от окружения, не делает ввода/вывода,
- * не вызывает внешние сервисы. Результат — объект `{ sanitized, wasSanitized, appliedRules }`.
+ * не вызывает внешние сервисы. Результат — объект
+ * `{ normalized, wasModified, injectionDetected, appliedRules }`:
+ * - `normalized` — текст после только нормализации (zero-width/control вырезаны,
+ *   пробелы сжаты, обрезка по длине); injection-текст внутри НЕ удалён;
+ * - `wasModified` — применено хоть одно правило (нормализация или детекция);
+ * - `injectionDetected` — найден хотя бы один injection-паттерн;
+ * - `appliedRules` — список применённых правил для аудита.
  *
  * Запуск тестов: npx vitest run tests/unit/detect-prompt-injection.test.mjs
  */
@@ -72,7 +85,7 @@ function findInjectionPatterns(text) {
  * @param {boolean} [opts.stripControlChars=true] - удалять управляющие символы
  * @param {boolean} [opts.stripZeroWidth=true] - удалять zero-width символы
  * @param {boolean} [opts.normalizeWhitespace=true] - сжимать пробелы/переносы
- * @returns {{ sanitized: string, wasSanitized: boolean, appliedRules: string[] }}
+ * @returns {{ normalized: string, wasModified: boolean, injectionDetected: boolean, appliedRules: string[] }}
  */
 function detectPromptInjection(prompt, opts = {}) {
   const {
@@ -83,7 +96,7 @@ function detectPromptInjection(prompt, opts = {}) {
   } = opts;
 
   const appliedRulesSet = new Set();
-  let sanitized = prompt === undefined || prompt === null ? '' : String(prompt);
+  let normalized = prompt === undefined || prompt === null ? '' : String(prompt);
 
   // 0. Проверка на null/не-строку на входе
   if (typeof prompt !== 'string') {
@@ -91,20 +104,20 @@ function detectPromptInjection(prompt, opts = {}) {
   }
 
   // 1. Удаление zero-width и невидимых символов (обход фильтров через Unicode)
-  if (stripZeroWidth && ZERO_WIDTH_RE.test(sanitized)) {
-    sanitized = sanitized.replace(ZERO_WIDTH_RE, '');
+  if (stripZeroWidth && ZERO_WIDTH_RE.test(normalized)) {
+    normalized = normalized.replace(ZERO_WIDTH_RE, '');
     appliedRulesSet.add('strip-zero-width');
   }
 
   // 2. Удаление управляющих символов (кроме \n \t)
-  if (stripControlChars && CONTROL_CHARS_RE.test(sanitized)) {
-    sanitized = sanitized.replace(CONTROL_CHARS_RE, '');
+  if (stripControlChars && CONTROL_CHARS_RE.test(normalized)) {
+    normalized = normalized.replace(CONTROL_CHARS_RE, '');
     appliedRulesSet.add('strip-control-chars');
   }
 
   // 3. Обнаружение паттернов инъекций ДО нормализации (чтобы не пропустить
   // варианты с разделением пробелами/переносами)
-  const injectionPatterns = findInjectionPatterns(sanitized);
+  const injectionPatterns = findInjectionPatterns(normalized);
   if (injectionPatterns.length > 0) {
     for (const p of injectionPatterns) {
       appliedRulesSet.add(`injection-pattern:${p}`);
@@ -113,22 +126,23 @@ function detectPromptInjection(prompt, opts = {}) {
 
   // 4. Нормализация пробелов и переносов строк
   if (normalizeWhitespace) {
-    const before = sanitized;
-    sanitized = sanitized.replace(WHITESPACE_RE, ' ').trim();
-    if (sanitized !== before) {
+    const before = normalized;
+    normalized = normalized.replace(WHITESPACE_RE, ' ').trim();
+    if (normalized !== before) {
       appliedRulesSet.add('normalize-whitespace');
     }
   }
 
-  // 5. Обрезка до maxLength
-  if (sanitized.length > maxLength) {
-    sanitized = sanitized.slice(0, maxLength);
+  // 5. Обрезка до maxLength (известный долг M4: slice может разрезать surrogate pair)
+  if (normalized.length > maxLength) {
+    normalized = normalized.slice(0, maxLength);
     appliedRulesSet.add(`truncate-to-${maxLength}`);
   }
 
-  const wasSanitized = appliedRulesSet.size > 0;
+  const wasModified = appliedRulesSet.size > 0;
+  const injectionDetected = injectionPatterns.length > 0;
 
-  return { sanitized, wasSanitized, appliedRules: Array.from(appliedRulesSet) };
+  return { normalized, wasModified, injectionDetected, appliedRules: Array.from(appliedRulesSet) };
 }
 
 export { detectPromptInjection, INJECTION_PATTERNS, findInjectionPatterns };

@@ -4,11 +4,11 @@
 
 ### Changed
 
-- `scripts/sanitize-prompt.mjs` → `scripts/detect-prompt-injection.mjs` (review v5.5.0 M4): имя отражает поведение — модуль детектирует injection-паттерны и нормализует ввод, но не удаляет payload. Экспорт `sanitizeUserPrompt` → `detectPromptInjection`; поведение и формат результата `{ sanitized, wasSanitized, appliedRules }` не изменились. Обновлены тесты (`tests/unit/detect-prompt-injection.test.mjs`), скилл оркестратора и docs.
+- `scripts/sanitize-prompt.mjs` → `scripts/detect-prompt-injection.mjs` (review v5.5.0 M4): имя отражает поведение — модуль детектирует injection-паттерны и нормализует ввод, но не удаляет payload. Экспорт `sanitizeUserPrompt` → `detectPromptInjection`. Поля результата переименованы честно (breaking change для потребителей, читавших `.sanitized`): `{ sanitized, wasSanitized, appliedRules }` → `{ normalized, wasModified, injectionDetected, appliedRules }`, где `normalized` — нормализованный текст с payload внутри, `wasModified` — применено хоть одно правило, `injectionDetected` — найден injection-паттерн. Обновлены тесты (`tests/unit/detect-prompt-injection.test.mjs`), скилл оркестратора и docs. Обходы детекции (кириллические омоглифы, fullwidth, разрезание surrogate pair при обрезке) этим переименованием НЕ исправлены и остаются открытым долгом M4.
 
 ### Fixed
 
-- Атомарная запись в `scripts/sync-version.mjs` (review v5.5.0 M1): все ~10 прямых `fs.writeFileSync` заменены на обёртку `writeAtomic` (`scripts/lib/atomic-write.mjs`) — запись в `${path}.tmp` и `fs.renameSync`. Краш посреди релиза больше не оставляет дерево со смешанными версиями; регрессионные тесты — `tests/unit/atomic-write.test.mjs`.
+- Атомарная запись в `scripts/sync-version.mjs` (review v5.5.0 M1): все прямые `fs.writeFileSync` заменены на обёртку `writeAtomic` (`scripts/lib/atomic-write.mjs`) — запись во временный файл со случайным суффиксом в том же каталоге (флаг `'wx'`, чтобы подложенный заранее симлинк предсказуемого `${path}.tmp` не перезаписывал чужой файл) и `fs.renameSync`. Атомарность только пофайловая: каждый файл либо старый целиком, либо новый целиком; краш в фазе записи всё ещё оставляет смешанные версии между файлами (откат — git). Уровень дерева защищает pre-flight в `sync-version.mjs`: все входы, включая заголовок новой версии в `CHANGELOG.md`, проверяются до первой записи — прогон без секции в CHANGELOG больше не переписывает десятки файлов до падения в конце. Регрессионные тесты — `tests/unit/atomic-write.test.mjs`.
 
 ## [5.5.0] - 2026-12-14
 
