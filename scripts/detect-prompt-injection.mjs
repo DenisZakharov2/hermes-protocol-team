@@ -1,14 +1,20 @@
 /**
- * Reference-модуль санитизации пользовательского ввода `user_prompt` → `sanitized_user_prompt`.
+ * Reference-модуль детекции инъекций и нормализации пользовательского ввода
+ * `user_prompt` → `sanitized_user_prompt`.
  *
  * review-hermes.md M2 (высокий приоритет): сейчас санитизация декларирована только в
  * скилле оркестратора, без reference-реализации. Каждый runtime реализует по-своему (или не
  * реализует). Этот модуль — единый, проверяемый эталон очистки.
  *
- * Функция `sanitizeUserPrompt` чистая: не зависит от окружения, не делает ввода/вывода,
+ * M4 (review v5.5.0): модуль — детектор, а не удалятор. Найденный injection-текст
+ * НЕ вырезается: потребитель обязан проверить `wasSanitized`/`appliedRules` и
+ * рассмотреть запрос вручную до передачи воркеру. Имя модуля отражает это честно
+ * (ранее — `sanitize-prompt.mjs`).
+ *
+ * Функция `detectPromptInjection` чистая: не зависит от окружения, не делает ввода/вывода,
  * не вызывает внешние сервисы. Результат — объект `{ sanitized, wasSanitized, appliedRules }`.
  *
- * Запуск тестов: npx vitest run tests/unit/sanitize-prompt.test.mjs
+ * Запуск тестов: npx vitest run tests/unit/detect-prompt-injection.test.mjs
  */
 
 // Паттерны инъекций инструкций. Регистронезависимые, с учётом переносов строк и
@@ -58,7 +64,7 @@ function findInjectionPatterns(text) {
 }
 
 /**
- * Санитизирует user_prompt.
+ * Нормализует user_prompt и детектирует инъекции (текст инъекции не удаляется).
  *
  * @param {string} prompt - неочищенный запрос пользователя
  * @param {Object} opts
@@ -68,7 +74,7 @@ function findInjectionPatterns(text) {
  * @param {boolean} [opts.normalizeWhitespace=true] - сжимать пробелы/переносы
  * @returns {{ sanitized: string, wasSanitized: boolean, appliedRules: string[] }}
  */
-function sanitizeUserPrompt(prompt, opts = {}) {
+function detectPromptInjection(prompt, opts = {}) {
   const {
     maxLength = 5000,
     stripControlChars = true,
@@ -125,4 +131,4 @@ function sanitizeUserPrompt(prompt, opts = {}) {
   return { sanitized, wasSanitized, appliedRules: Array.from(appliedRulesSet) };
 }
 
-export { sanitizeUserPrompt, INJECTION_PATTERNS, findInjectionPatterns };
+export { detectPromptInjection, INJECTION_PATTERNS, findInjectionPatterns };

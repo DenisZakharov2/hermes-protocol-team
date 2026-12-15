@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `scripts/sanitize-prompt.mjs` → `scripts/detect-prompt-injection.mjs` (review v5.5.0 M4): имя отражает поведение — модуль детектирует injection-паттерны и нормализует ввод, но не удаляет payload. Экспорт `sanitizeUserPrompt` → `detectPromptInjection`; поведение и формат результата `{ sanitized, wasSanitized, appliedRules }` не изменились. Обновлены тесты (`tests/unit/detect-prompt-injection.test.mjs`), скилл оркестратора и docs.
+
+### Fixed
+
+- Атомарная запись в `scripts/sync-version.mjs` (review v5.5.0 M1): все ~10 прямых `fs.writeFileSync` заменены на обёртку `writeAtomic` (`scripts/lib/atomic-write.mjs`) — запись в `${path}.tmp` и `fs.renameSync`. Краш посреди релиза больше не оставляет дерево со смешанными версиями; регрессионные тесты — `tests/unit/atomic-write.test.mjs`.
+
 ## [5.5.0] - 2026-12-14
 
 ### Added

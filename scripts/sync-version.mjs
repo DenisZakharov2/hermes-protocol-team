@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { enterRepoRoot, repoRoot } from './lib/repo-root.mjs';
+import { writeAtomic } from './lib/atomic-write.mjs';
 
 enterRepoRoot();
 
@@ -159,7 +160,7 @@ function updateJsonVersion(filePath, newVersion) {
   const newContent = JSON.stringify(json, null, indent) + '\n';
 
   if (newContent !== content) {
-    fs.writeFileSync(filePath, newContent, 'utf8');
+    writeAtomic(filePath, newContent);
     return { updated: true, wasSameVersion: false };
   }
   return { updated: false, wasSameVersion: false };
@@ -176,7 +177,7 @@ function updateTextVersion(filePath, pattern, replacement) {
   const contentChanged = newContent !== content;
 
   if (contentChanged) {
-    fs.writeFileSync(filePath, newContent, 'utf8');
+    writeAtomic(filePath, newContent);
     return { updated: true, wasSameVersion: false, patternMatched: true };
   }
   if (patternMatched) {
@@ -334,7 +335,7 @@ for (const update of textUpdates) {
     const contentChanged = newContent !== content;
     if (contentChanged) {
       // Ensure trailing newline
-      fs.writeFileSync(filePath, newContent.endsWith('\n') ? newContent : newContent + '\n', 'utf8');
+      writeAtomic(filePath, newContent.endsWith('\n') ? newContent : newContent + '\n');
       results.updated.push('SECURITY.md');
     } else {
       results.skipped.push({ file: 'SECURITY.md', reason: 'already-current' });
@@ -354,7 +355,7 @@ const schemaVersion = `${minorVersion}.0`;
   const validatorContent = fs.readFileSync(validatorPath, 'utf8');
   const newValidatorContent = validatorContent.replace(/const VERSION = '[^']+';/, `const VERSION = '${schemaVersion}';`);
   if (newValidatorContent !== validatorContent) {
-    fs.writeFileSync(validatorPath, newValidatorContent, 'utf8');
+    writeAtomic(validatorPath, newValidatorContent);
     schemaGroupChanged++;
     console.log(`✅ VERSION const in scripts/validate-json.mjs → ${schemaVersion}`);
   }
@@ -368,7 +369,7 @@ const schemaVersion = `${minorVersion}.0`;
     const content = fs.readFileSync(filePath, 'utf8');
     const updated = content.replace(/(#v)\d+\.\d+\.\d+(?=")/g, `$1${schemaVersion}`);
     if (updated !== content) {
-      fs.writeFileSync(filePath, updated, 'utf8');
+      writeAtomic(filePath, updated);
       schemaGroupChanged++;
     }
   }
@@ -388,7 +389,7 @@ const schemaVersion = `${minorVersion}.0`;
     if (content.includes('"content_hash"')) continue;
     const updated = content.replace(/"schema_version": "\d+\.\d+\.\d+"/g, `"schema_version": "${schemaVersion}"`);
     if (updated !== content) {
-      fs.writeFileSync(filePath, updated, 'utf8');
+      writeAtomic(filePath, updated);
       schemaGroupChanged++;
     }
   }
@@ -403,7 +404,7 @@ const schemaVersion = `${minorVersion}.0`;
       const content = fs.readFileSync(filePath, 'utf8');
       const updated = content.replace(/(\*\*Версия:\*\* )\d+\.\d+\.\d+/, `$1${newVersion}`);
       if (updated !== content) {
-        fs.writeFileSync(filePath, updated, 'utf8');
+        writeAtomic(filePath, updated);
         schemaGroupChanged++;
       }
     }
@@ -419,7 +420,7 @@ const schemaVersion = `${minorVersion}.0`;
   const readmeContent = fs.readFileSync(readmePath, 'utf8');
   const updatedReadme = readmeContent.replace(/(\*\*Конституция:\*\* \[Hermes_Protocol_Constitution\.md\]\(Hermes_Protocol_Constitution\.md\) \*\*v)\d+\.\d+\.\d+(\*\*)/, `$1${newVersion}$2`);
   if (updatedReadme !== readmeContent) {
-    fs.writeFileSync(readmePath, updatedReadme, 'utf8');
+    writeAtomic(readmePath, updatedReadme);
     console.log(`✅ README.md Constitution version → ${newVersion}`);
   }
 }
@@ -437,7 +438,7 @@ if (lock.version !== newVersion || lock.packages?.['']?.version !== newVersion) 
     results.skipped.push({ file: 'package-lock.json', reason: 'version-mismatch' });
   } else {
     const updatedLock = parts[0] + `"version": "${newVersion}"` + parts[1] + `"version": "${newVersion}"` + parts.slice(2).join(needle);
-    fs.writeFileSync(lockPath, updatedLock, 'utf8');
+    writeAtomic(lockPath, updatedLock);
     const check = JSON.parse(updatedLock);
     if (check.version !== newVersion || check.packages?.['']?.version !== newVersion) {
       console.error('❌ package-lock.json: синхронизация не подтвердилась после записи');
