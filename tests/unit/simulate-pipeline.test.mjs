@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import tmp from 'tmp-promise';
 
@@ -97,6 +98,81 @@ describe('simulate-pipeline integration', () => {
         )
       ).toThrow(/invalid project_id/);
       expect(fs.existsSync(path.join(dir.name, 'evil'))).toBe(false);
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
+  it('rejects a child of the home directory as --output-dir without deleting anything', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    const homeChild = path.join(os.homedir(), `hermes-sim-guard-test-${process.pid}`);
+    try {
+      expect(() =>
+        execSync(
+          `node "${CLI}" "${REQUEST}" --output-dir "${homeChild}" --mock-workers --json`,
+          { encoding: 'utf8', stdio: 'pipe' }
+        )
+      ).toThrow(/refusing to use/);
+      expect(fs.existsSync(homeChild)).toBe(false);
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
+  it('rejects a symlink as --output-dir', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    try {
+      const link = path.join(dir.name, 'out-link');
+      fs.symlinkSync(path.join(dir.name, 'real-out'), link);
+
+      expect(() =>
+        execSync(
+          `node "${CLI}" "${REQUEST}" --output-dir "${link}" --mock-workers --json`,
+          { encoding: 'utf8', stdio: 'pipe' }
+        )
+      ).toThrow(/symbolic link/);
+      expect(fs.existsSync(path.join(dir.name, 'real-out'))).toBe(false);
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
+  it('rejects an existing non-directory as --output-dir', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    try {
+      const file = path.join(dir.name, 'not-a-dir');
+      fs.writeFileSync(file, 'x');
+
+      expect(() =>
+        execSync(
+          `node "${CLI}" "${REQUEST}" --output-dir "${file}" --mock-workers --json`,
+          { encoding: 'utf8', stdio: 'pipe' }
+        )
+      ).toThrow(/not a directory/);
+      expect(fs.readFileSync(file, 'utf8')).toBe('x');
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
+  it('rejects the repo root as --output-dir', () => {
+    expect(() =>
+      execSync(
+        `node "${CLI}" "${REQUEST}" --output-dir "${REPO_ROOT}" --mock-workers --json`,
+        { encoding: 'utf8', stdio: 'pipe' }
+      )
+    ).toThrow(/refusing to use/);
+  });
+
+  it('still accepts a directory inside the system tmp (happy path for tests)', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    try {
+      const output = execSync(
+        `node "${CLI}" "${REQUEST}" --output-dir "${path.join(dir.name, 'nested', 'out')}" --mock-workers --json`,
+        { encoding: 'utf8', stdio: 'pipe' }
+      );
+      const jsonLine = output.trim().split('\n').pop();
+      expect(JSON.parse(jsonLine).ok).toBe(true);
     } finally {
       cleanupDir(dir.name);
     }
