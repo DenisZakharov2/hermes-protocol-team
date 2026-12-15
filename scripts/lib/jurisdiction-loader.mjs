@@ -7,13 +7,17 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { repoRoot } from './repo-root.mjs';
 
 const DEFAULT_PROFILE_ID = 'RU_BANKING_2026';
+const PROFILE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export class JurisdictionLoader {
   constructor(options = {}) {
-    this.profilesDir = options.profilesDir || path.join(process.cwd(), 'memory/domain_knowledge/jurisdictions');
-    this.globalAllowlistPath = options.globalAllowlistPath || path.join(process.cwd(), 'schemas/common/source-allowlist.json');
+    // Дефолты привязаны к корню репозитория, а не к cwd: запуск из другого
+    // каталога не должен молча откатываться на глобальный fallback.
+    this.profilesDir = options.profilesDir || path.join(repoRoot, 'memory/domain_knowledge/jurisdictions');
+    this.globalAllowlistPath = options.globalAllowlistPath || path.join(repoRoot, 'schemas/common/source-allowlist.json');
     this.cache = new Map();
   }
 
@@ -24,10 +28,22 @@ export class JurisdictionLoader {
    */
   load(profileId = DEFAULT_PROFILE_ID) {
     if (this.cache.has(profileId)) {
-      return this.cache.get(profileId);
+      // Копия: вызывающие не должны мутировать закэшированный профиль.
+      return structuredClone(this.cache.get(profileId));
     }
 
-    const profilePath = path.join(this.profilesDir, `${profileId}.json`);
+    if (typeof profileId !== 'string' || !PROFILE_ID_PATTERN.test(profileId)) {
+      console.warn(`[jurisdiction-loader] Invalid profile_id: ${String(profileId)}, falling back to global allowlist`);
+      return this.loadGlobalFallback();
+    }
+
+    const profilesRoot = path.resolve(this.profilesDir);
+    const profilePath = path.resolve(profilesRoot, `${profileId}.json`);
+    if (!profilePath.startsWith(profilesRoot + path.sep)) {
+      console.warn(`[jurisdiction-loader] Profile path escapes profiles dir: ${profileId}, falling back to global allowlist`);
+      return this.loadGlobalFallback();
+    }
+
     if (!fs.existsSync(profilePath)) {
       console.warn(`[jurisdiction-loader] Profile not found: ${profileId}, falling back to global allowlist`);
       return this.loadGlobalFallback();
@@ -38,8 +54,8 @@ export class JurisdictionLoader {
       const profile = JSON.parse(raw);
       this.validateProfile(profile);
       this.validateLegalStackRef(profile);
-      this.cache.set(profileId, profile);
-      return profile;
+      this.cache.set(profileId, structuredClone(profile));
+      return structuredClone(profile);
     } catch (err) {
       console.error(`[jurisdiction-loader] Failed to load ${profileId}:`, err.message);
       return this.loadGlobalFallback();
@@ -48,7 +64,7 @@ export class JurisdictionLoader {
 
   loadGlobalFallback() {
     if (this.cache.has('__global__')) {
-      return this.cache.get('__global__');
+      return structuredClone(this.cache.get('__global__'));
     }
     try {
       const raw = fs.readFileSync(this.globalAllowlistPath, 'utf8');
@@ -60,8 +76,8 @@ export class JurisdictionLoader {
         domain_contexts: ['RETAIL_BANKING', 'INVESTMENT', 'PAYMENTS'],
         legal_stack_ref: 'domain_knowledge/regulatory/ru_banking.md'
       };
-      this.cache.set('__global__', fallback);
-      return fallback;
+      this.cache.set('__global__', structuredClone(fallback));
+      return structuredClone(fallback);
     } catch {
       return {
         profile_id: 'EMPTY',
@@ -75,6 +91,9 @@ export class JurisdictionLoader {
     if (!profile.profile_id || !Array.isArray(profile.source_allowlist)) {
       throw new Error('Invalid jurisdiction profile: missing profile_id or source_allowlist');
     }
+    if (!profile.source_allowlist.every((d) => typeof d === 'string' && d.length > 0)) {
+      throw new Error('Invalid jurisdiction profile: source_allowlist entries must be non-empty strings');
+    }
   }
 
   /**
@@ -84,7 +103,7 @@ export class JurisdictionLoader {
    */
   validateLegalStackRef(profile) {
     if (!profile.legal_stack_ref) return;
-    const stackPath = path.resolve(process.cwd(), profile.legal_stack_ref);
+    const stackPath = path.resolve(repoRoot, profile.legal_stack_ref);
     if (!fs.existsSync(stackPath)) {
       console.warn(
         `[jurisdiction-loader] legal_stack_ref "${profile.legal_stack_ref}" not found at ${stackPath} ` +
@@ -97,12 +116,14 @@ export class JurisdictionLoader {
    * Check if a hostname is allowed by the profile.
    */
   isHostAllowed(hostname, profileId = DEFAULT_PROFILE_ID) {
+    if (typeof hostname !== 'string' || hostname.length === 0) return false;
     const profile = this.load(profileId);
-    if (!profile || !profile.source_allowlist) return false;
+    if (!profile || !Array.isArray(profile.source_allowlist)) return false;
 
-    const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/:\d+$/, '').replace(/\.$/, '');
     return profile.source_allowlist.some((domain) => {
-      const d = domain.toLowerCase();
+      if (typeof domain !== 'string') return false;
+      const d = domain.toLowerCase().replace(/\.$/, '');
       return host === d || host.endsWith('.' + d);
     });
   }
@@ -112,13 +133,15 @@ export class JurisdictionLoader {
   }
 }
 
-// Singleton helper
-let defaultLoader = null;
+// Singleton helper, keyed by options: a second call with different options
+// must not silently return an instance built with the first call's options.
+const loadersByOptions = new Map();
 export function getJurisdictionLoader(options) {
-  if (!defaultLoader) {
-    defaultLoader = new JurisdictionLoader(options);
+  const key = JSON.stringify(options ?? {});
+  if (!loadersByOptions.has(key)) {
+    loadersByOptions.set(key, new JurisdictionLoader(options));
   }
-  return defaultLoader;
+  return loadersByOptions.get(key);
 }
 
 export default JurisdictionLoader;
