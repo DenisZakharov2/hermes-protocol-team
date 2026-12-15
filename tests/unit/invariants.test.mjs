@@ -24,6 +24,7 @@ import {
   isForbiddenIpv6,
   hostWithoutBrackets,
   assertQualityAxesMatchSchema,
+  legalContourErrors,
   QUALITY_WEIGHTS,
   RISK_ORDER,
   PROJECT_ID_PATTERN,
@@ -922,5 +923,61 @@ describe('константы', () => {
     expect(PROJECT_ID_PATTERN.test('lower-case')).toBe(false);
     expect(PROJECT_ID_PATTERN.test('with spaces')).toBe(false);
     expect(PROJECT_ID_PATTERN.test('special!chars')).toBe(false);
+  });
+});
+
+// ── legalContourErrors: свежесть как warning для репозиторного контента ────
+// Регрессия handoff 2026-12-15 п.3: статичные примеры с as_of_date ломали
+// validate через 14 дней. Внешним артефактам — error, примерам/фикстурам — warning.
+
+describe('legalContourErrors — свежесть as_of_date', () => {
+  const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const contour = (asOfDate) => ({
+    legal_contour: { version: 'RU_BANKING_TEST', as_of_date: asOfDate, sources_checked_at: '2026-01-01T00:00:00Z' },
+  });
+
+  it('устаревшая дата: дефолтный режим — ошибка', () => {
+    const errors = legalContourErrors(contour(daysAgo(30)));
+    expect(errors.some((e) => e.includes('older than 14 days'))).toBe(true);
+  });
+
+  it('устаревшая дата: warn-режим — warning, не ошибка', () => {
+    const warnings = [];
+    const errors = legalContourErrors(contour(daysAgo(30)), { freshnessMode: 'warn', warnings });
+    expect(errors).toEqual([]);
+    expect(warnings.some((w) => w.includes('older than 14 days'))).toBe(true);
+  });
+
+  it('свежая дата (13 дней): ни ошибки, ни warning в обоих режимах', () => {
+    const warnings = [];
+    expect(legalContourErrors(contour(daysAgo(13)), { freshnessMode: 'warn', warnings })).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(legalContourErrors(contour(daysAgo(13)))).toEqual([]);
+  });
+
+  it('будущая дата: warn-режим — warning, дефолт — ошибка', () => {
+    const future = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+    const warnings = [];
+    expect(legalContourErrors(contour(future), { freshnessMode: 'warn', warnings })).toEqual([]);
+    expect(warnings.some((w) => w.includes('is in the future'))).toBe(true);
+    expect(legalContourErrors(contour(future)).some((e) => e.includes('is in the future'))).toBe(true);
+  });
+
+  it('невалидная и пустая дата — ошибка даже в warn-режиме', () => {
+    expect(legalContourErrors(contour('не-дата'), { freshnessMode: 'warn', warnings: [] }))
+      .toEqual(expect.arrayContaining([expect.stringContaining('is not a valid date')]));
+    expect(legalContourErrors(contour(''), { freshnessMode: 'warn', warnings: [] }))
+      .toEqual(expect.arrayContaining(['legal_contour.as_of_date must be non-empty']));
+  });
+
+  it('сквозной проброс: executionPlanInvariantErrors в warn-режиме не ругается на свежесть', () => {
+    const warnings = [];
+    const data = { ...emptyPlan(), ...contour(daysAgo(30)) };
+    const errors = executionPlanInvariantErrors(data, null, undefined, { freshnessMode: 'warn', warnings });
+    expect(errors.filter((e) => e.includes('as_of_date'))).toEqual([]);
+    expect(warnings.some((w) => w.includes('older than 14 days'))).toBe(true);
+    // Дефолт (без options) сохраняет прежнюю семантику — ошибка свежести.
+    const strictErrors = executionPlanInvariantErrors(data, null, undefined);
+    expect(strictErrors.some((e) => e.includes('older than 14 days'))).toBe(true);
   });
 });
