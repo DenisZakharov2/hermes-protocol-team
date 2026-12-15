@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -74,6 +76,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -97,4 +101,4 @@ jobs:
           .venv/bin/python -c "import sys; sys.path.insert(0, 'python'); import hermes_protocol"
 
       - name: Check that generated docs are up to date
-        run: git diff --exit-code -- docs/schemas-reference.md docs/04-quality.md docs/openapi.json docs/openapi.yaml docs/schema.graphql python/hermes_protocol/models.py python/hermes_protocol/__init__.py python/pyproject.toml python/examples/basic_usage.py python/README.md
+        run: git diff --exit-code -- docs/schemas-reference.md docs/04-quality.md docs/02-team-guide.md Hermes_Protocol_Constitution.md skills/hermes-orchestrator/SKILL.md docs/openapi.json docs/openapi.yaml docs/schema.graphql docs/schema.json python/hermes_protocol/models.py python/hermes_protocol/__init__.py python/pyproject.toml python/examples/basic_usage.py python/README.md

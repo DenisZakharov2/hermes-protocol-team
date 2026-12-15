@@ -31,8 +31,9 @@
   },
   "hooks": {
     "before:init": [
-      "npm run validate"
+      "npm run validate",
+      "npm test"
     ],
-    "after:bump": "npm run generate:docs && npm run generate:types && git add -A && git commit -m \"chore: update generated docs and types for v${version}\""
+    "after:bump": "npm run sync:version && npm run generate:docs && npm run generate:openapi && npm run generate:graphql && git add package.json package-lock.json README.md SECURITY.md Hermes_Protocol_Constitution.md docs schemas examples skills tests/fixtures scripts/validate-json.mjs && git commit -m \"chore: update generated docs and types for v${version}\""
   }
 }

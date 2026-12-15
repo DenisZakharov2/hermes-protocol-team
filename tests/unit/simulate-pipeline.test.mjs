@@ -62,6 +62,41 @@ describe('simulate-pipeline integration', () => {
       const files = fs.readdirSync(stageArtifacts);
       expect(files).toContain('flight_log.json');
       expect(files.some((f) => f.endsWith('.json'))).toBe(true);
+
+      // flight_log entries обязаны нести обязательные по схеме поля
+      const flightLog = JSON.parse(fs.readFileSync(path.join(stageArtifacts, 'flight_log.json'), 'utf8'));
+      expect(flightLog.entries.length).toBeGreaterThan(0);
+      for (const entry of flightLog.entries) {
+        expect(typeof entry.duration_ms).toBe('number');
+        expect(typeof entry.tokens_used).toBe('number');
+        expect(typeof entry.model).toBe('string');
+        expect(entry.model.trim().length).toBeGreaterThan(0);
+      }
+
+      // execution_metrics.json пишется как контрактный артефакт
+      expect(files).toContain('execution_metrics.json');
+      const metrics = JSON.parse(fs.readFileSync(path.join(stageArtifacts, 'execution_metrics.json'), 'utf8'));
+      expect(metrics.stage_metrics).toHaveLength(11);
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
+  it('rejects a traversal project_id before touching the output dir', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    try {
+      const request = JSON.parse(fs.readFileSync(REQUEST, 'utf8'));
+      request.project_id = '../../evil';
+      const badRequestPath = path.join(dir.name, 'bad_request.json');
+      fs.writeFileSync(badRequestPath, JSON.stringify(request));
+
+      expect(() =>
+        execSync(
+          `node "${CLI}" "${badRequestPath}" --output-dir "${path.join(dir.name, 'out')}" --mock-workers --json`,
+          { encoding: 'utf8', stdio: 'pipe' }
+        )
+      ).toThrow(/invalid project_id/);
+      expect(fs.existsSync(path.join(dir.name, 'evil'))).toBe(false);
     } finally {
       cleanupDir(dir.name);
     }

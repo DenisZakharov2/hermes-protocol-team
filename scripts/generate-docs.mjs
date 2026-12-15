@@ -101,9 +101,9 @@ const STAGE_CODE_TO_RUSSIAN = {
  */
 function truncate(text, max) {
   const escaped = (text ?? '')
-    .replace(/&/g, '&')
-    .replace(/</g, "<")
-    .replace(/>/g, "&")
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
     .replace(/\s+/g, ' ')
     .trim();
   if (escaped.length <= max) return escaped;

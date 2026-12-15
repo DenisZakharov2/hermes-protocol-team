@@ -126,7 +126,7 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "description": "Семантическая версия (MAJOR.MINOR.PATCH)",
       "examples": [
-        "5.2.0"
+        "5.5.0"
       ]
     },
     "Percentage": {
