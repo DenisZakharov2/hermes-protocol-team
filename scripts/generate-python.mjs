@@ -504,7 +504,7 @@ target-python-version = "3.11"
   };
   const modelsTableRows = generatedFiles.map((schemaName, idx) => {
     const desc = MODEL_DESCRIPTIONS[schemaName]
-      ?? (allSchemas[schemaName].description || '').split('\n')[0].replace(/\|/g, '\\|').slice(0, 120);
+      ?? (allSchemas[schemaName].description || '').split('\n')[0].replace(/\\/g, '\\\\').replace(/\|/g, '\\|').slice(0, 120);
     return `| \`${contractClassNames[idx]}\` | ${desc} |`;
   }).join('\n');
 
