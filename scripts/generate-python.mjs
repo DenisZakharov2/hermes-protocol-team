@@ -165,11 +165,27 @@ function generatePythonModels() {
 
   // Get definitions
   const definitionsSchema = allSchemas['definitions'] || loadSchema('common/definitions.schema.json');
-  
+
+  // Merged definitions из ВСЕХ схем (handoff п.5/H10): раньше брались только
+  // common — $ref на локальные определения чужих схем (например, StageCode
+  // из execution_plan) не разрешались. Коллизия имён с разным содержимым —
+  // явная ошибка генератора, а не молчаливый пропуск.
+  const mergedDefinitions = {};
+  for (const [schemaKey, schema] of Object.entries(allSchemas)) {
+    for (const [defName, defSchema] of Object.entries(schema.definitions || {})) {
+      const existing = mergedDefinitions[defName];
+      if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(defSchema)) {
+        throw new Error(`Definition name collision "${defName}" between schemas (in ${schemaKey}) with different content`);
+      }
+      mergedDefinitions[defName] = defSchema;
+    }
+  }
+  const commonDefinitionCount = Object.keys(definitionsSchema.definitions || {}).length;
+
   // Create a base schema with just the definitions
   const baseSchema = {
     $schema: 'http://json-schema.org/draft-07/schema#',
-    definitions: definitionsSchema.definitions || {}
+    definitions: mergedDefinitions
   };
   
   const baseSchemaPath = path.join(REPO_ROOT, '.temp-base-schema.json');
@@ -186,25 +202,22 @@ function generatePythonModels() {
     process.exit(1);
   }
 
-  // Now generate each contract schema individually
-  const contractSchemas = [
-    'execution_request', 'execution_plan', 'orchestration_output', 'project_aar',
-    'it_landscape', 'research_task', 'research_plan', 'research_output',
-    'product_brief', 'product_strategy',
-    'ba_input_contract', 'business_requirements',
-    'regulatory_checklist', 'legal_review_request', 'legal_compliance_report',
-    'brief_schema', 'synthesist_output',
-    'clarification_questions', 'clarification_answers',
-    'eval_request', 'evaluation_report',
-    'agent_tuning_log', 'flight_log'
-  ];
+  // Контрактные схемы — скан schemas/ минус явный EXCLUDED (handoff п.5/H10).
+  // Раньше список был захардкожен (23 из 28) и отсутствующая схема молча
+  // пропускалась с warn. Скан гарантирует покрытие; отсутствующая схема — throw.
+  const EXCLUDED_SCHEMAS = new Set([
+    // Сюда добавлять только с обоснованием в комментарии: схема-претендент
+    // на исключение должна быть названа и объяснена, а не потеряна молча.
+  ]);
+  const contractSchemas = Object.keys(allSchemas)
+    .filter((name) => name !== 'definitions' && !EXCLUDED_SCHEMAS.has(name))
+    .sort();
 
   const generatedFiles = [];
 
   for (const schemaName of contractSchemas) {
     if (!allSchemas[schemaName]) {
-      console.warn(`⚠️  Schema ${schemaName} not found, skipping`);
-      continue;
+      throw new Error(`Contract schema "${schemaName}" disappeared between scan and generation`);
     }
 
     const { $id, $schema, 'x-i18n': _, ...cleanSchema } = allSchemas[schemaName];
@@ -223,7 +236,7 @@ function generatePythonModels() {
       properties: rewrittenSchema.properties,
       required: rewrittenSchema.required,
       additionalProperties: rewrittenSchema.additionalProperties,
-      definitions: definitionsSchema.definitions || {}
+      definitions: mergedDefinitions
     };
 
     const tempSchemaPath = path.join(REPO_ROOT, `.temp-${schemaName}.json`);
@@ -284,7 +297,7 @@ Hermes Protocol Python Models
 
 Auto-generated Python models (Pydantic v2) from Hermes Protocol JSON schemas.
 
-Contains all 23 contract schemas + 25 common definitions for:
+Contains all ${generatedFiles.length} contract schemas + ${commonDefinitionCount} common definitions for:
 - Project execution & orchestration
 - Multi-source research
 - Product strategy & financial modeling
@@ -461,6 +474,40 @@ target-python-version = "3.11"
   console.log(`✅ Generated ${pyprojectPath}`);
 
   // Generate README for Python package
+  const MODEL_DESCRIPTIONS = {
+    execution_request: 'Customer request to start project',
+    execution_plan: 'Pipeline execution plan with stages',
+    orchestration_output: 'Final orchestrator output',
+    project_aar: 'After Action Review',
+    it_landscape: 'IT systems landscape',
+    research_task: 'Research task definition',
+    research_plan: 'Internal research plan',
+    research_output: 'Research results with sources',
+    product_brief: 'Product brief for PM',
+    product_strategy: 'Product strategy & financial model',
+    ba_input_contract: 'Business analyst input',
+    business_requirements: 'BRD, Gherkin, NFR',
+    regulatory_checklist: 'Regulatory requirements',
+    legal_review_request: 'Legal review request',
+    legal_compliance_report: 'Legal compliance report',
+    brief_schema: 'Synthesis brief',
+    synthesist_output: 'Rendered document output',
+    eval_request: 'Quality evaluation request',
+    evaluation_report: 'Quality audit report',
+    agent_tuning_log: 'Agent tuning log',
+    flight_log: 'Agent flight log',
+    agent_manifest: 'Agent manifest (model/provider routing defaults)',
+    execution_metrics: 'Execution metrics per stage',
+    jurisdiction_profile: 'Jurisdiction profile (source allowlist)',
+    precedent: 'Project precedent (approved knowledge artifact)',
+    signed_artifact: 'Signed artifact envelope (content_hash + signature)',
+  };
+  const modelsTableRows = generatedFiles.map((schemaName, idx) => {
+    const desc = MODEL_DESCRIPTIONS[schemaName]
+      ?? (allSchemas[schemaName].description || '').split('\n')[0].replace(/\\/g, '\\\\').replace(/\|/g, '\\|').slice(0, 120);
+    return `| \`${contractClassNames[idx]}\` | ${desc} |`;
+  }).join('\n');
+
   const readmePath = path.join(REPO_ROOT, 'python', 'README.md');
   const readmeContent = `# Hermes Protocol Python Models
 
@@ -488,7 +535,7 @@ from hermes_protocol import (
     LegalComplianceReport,
     EvaluationReport,
     OrchestrationOutput,
-    ProjectAAR,
+    ProjectAar,
     # Enums
     AgentId,
     DomainContext,
@@ -520,31 +567,11 @@ parsed = ExecutionRequest.model_validate_json(json_string)
 
 ## Available Models
 
-### Contract Schemas (21)
+### Contract Schemas (${generatedFiles.length})
 
 | Model | Description |
 |-------|-------------|
-| \`ExecutionRequest\` | Customer request to start project |
-| \`ExecutionPlan\` | Pipeline execution plan with stages |
-| \`OrchestrationOutput\` | Final orchestrator output |
-| \`ProjectAAR\` | After Action Review |
-| \`ITLandscape\` | IT systems landscape |
-| \`ResearchTask\` | Research task definition |
-| \`ResearchPlan\` | Internal research plan |
-| \`ResearchOutput\` | Research results with sources |
-| \`ProductBrief\` | Product brief for PM |
-| \`ProductStrategy\` | Product strategy & financial model |
-| \`BAInputContract\` | Business analyst input |
-| \`BusinessRequirements\` | BRD, Gherkin, NFR |
-| \`RegulatoryChecklist\` | Regulatory requirements |
-| \`LegalReviewRequest\` | Legal review request |
-| \`LegalComplianceReport\` | Legal compliance report |
-| \`BriefSchema\` | Synthesis brief |
-| \`SynthesistOutput\` | Rendered document output |
-| \`EvalRequest\` | Quality evaluation request |
-| \`EvaluationReport\` | Quality audit report |
-| \`AgentTuningLog\` | Agent tuning log |
-| \`FlightLog\` | Agent flight log |
+${modelsTableRows}
 
 ### Common Definitions (Enums & Types)
 
@@ -677,7 +704,7 @@ from hermes_protocol import (
     LegalComplianceReport,
     EvaluationReport,
     OrchestrationOutput,
-    ProjectAAR,
+    ProjectAar,
     # Enums
     DomainContext,
     RiskLevel,
@@ -712,49 +739,43 @@ def create_product_strategy():
     from hermes_protocol import (
         ProductStrategy,
         ProductConcept,
+        TariffStructure,
         FinancialModel,
         RegulatoryGuardrails,
-        PrioritizationRICE,
+        PskLimitCheck,
+        MplLimitCheck,
+        CbrMgsCompliance,
+        PrioritizationRice,
     )
-    
+
     strategy = ProductStrategy(
         task_id="PM_2026_01",
         project_id="SAV_DEP_2026_01",
         product_concept=ProductConcept(
-            name="Premium Savings Account",
-            description="High-yield savings account with tiered interest rates",
-            target_segment="Retail banking - mass affluent",
-            key_features=[
-                "Tiered interest rates (3.5%-5.0%)",
-                "No monthly fees",
-                "Mobile-first management",
-                "Automatic savings rules"
-            ]
+            value_proposition="High-yield savings account with tiered interest rates and no monthly fees",
+            target_segments=["Retail banking - mass affluent"],
+            tariff_structure=TariffStructure(
+                base_rate_percent=3.5,
+                welcome_rate_percent=5.0,
+                mgs_percent=4.5,
+            ),
         ),
         financial_model=FinancialModel(
-            projected_nim_percent=2.5,
-            projected_nii=500000000,
-            cof_cost_of_funds_percent=8.0,
             funding_volume_rub=20000000000,
+            welcome_rate_share_percent=35.0,
             placement_rate_percent=12.0,
             opex_percent=1.5,
-            assumptions={
-                "customer_acquisition_cost": 1500,
-                "monthly_churn_rate": 0.02,
-                "average_balance": 500000
-            }
+            projected_nii=500000000,
+            projected_nim_percent=2.5,
+            cof_cost_of_funds_percent=8.0,
+            ltv_cac_ratio=3.2,
         ),
         regulatory_guardrails=RegulatoryGuardrails(
-            mgs_percent=4.5,
-            psk_percent=12.0,
-            max_rate_spread=4.0,
-            required_disclosures=[
-                "Interest rate calculation method",
-                "Early withdrawal penalties",
-                "Tax implications"
-            ]
+            psk_limit_check=PskLimitCheck.PASSED,
+            mpl_limit_check=MplLimitCheck.PASSED,
+            cbr_mgs_compliance=CbrMgsCompliance.PASSED,
         ),
-        prioritization_rice=PrioritizationRICE(
+        prioritization_rice=PrioritizationRice(
             reach=50000,
             impact=4,
             confidence_percent=85,
@@ -788,7 +809,7 @@ def demonstrate_validation():
     """Show validation in action."""
     from pydantic import ValidationError
     
-    print("\n=== Validation Examples ===")
+    print("\\n=== Validation Examples ===")
     
     # Valid request
     try:
@@ -807,7 +828,7 @@ def demonstrate_validation():
             # Missing domain_context and output_requirements
         )
     except ValidationError as e:
-        print("\n❌ Expected validation error for missing fields:")
+        print("\\n❌ Expected validation error for missing fields:")
         for error in e.errors():
             print(f"  - {error['loc']}: {error['msg']}")
 
@@ -815,7 +836,7 @@ def demonstrate_serialization():
     """Show serialization/deserialization."""
     import json
     
-    print("\n=== Serialization Examples ===")
+    print("\\n=== Serialization Examples ===")
     
     request = create_execution_request()
     
@@ -826,11 +847,11 @@ def demonstrate_serialization():
     
     # To dict (JSON-serializable)
     data = request.model_dump(mode='json')
-    print(f"\nDict keys: {list(data.keys())}")
+    print(f"\\nDict keys: {list(data.keys())}")
     
     # From JSON
     parsed = ExecutionRequest.model_validate_json(json_str)
-    print(f"\n✅ Round-trip successful: {parsed.project_id}")
+    print(f"\\n✅ Round-trip successful: {parsed.project_id}")
 
 def main():
     print("Hermes Protocol Python Models - Basic Usage Examples")
@@ -841,14 +862,14 @@ def main():
     demonstrate_serialization()
     
     # Create and show product strategy
-    print("\n=== Product Strategy Example ===")
+    print("\\n=== Product Strategy Example ===")
     strategy = create_product_strategy()
-    print(f"Product: {strategy.product_concept.name}")
+    print(f"Product: {strategy.product_concept.value_proposition}")
     print(f"NIM: {strategy.financial_model.projected_nim_percent}%")
     print(f"NII: {strategy.financial_model.projected_nii:,.0f} RUB")
     print(f"RICE Score: {strategy.prioritization_rice.score:,.2f}")
     
-    print("\n✅ All examples completed successfully!")
+    print("\\n✅ All examples completed successfully!")
 
 if __name__ == "__main__":
     main()
@@ -857,7 +878,7 @@ if __name__ == "__main__":
   console.log(`✅ Generated ${examplePath}`);
 
   console.log(`\n📊 Python Package Statistics:`);
-  console.log(`   Models: 23 contract schemas + 25 definitions`);
+  console.log(`   Models: ${generatedFiles.length} contract schemas + ${commonDefinitionCount} definitions`);
   console.log(`   Files: models.py, __init__.py, pyproject.toml, README.md, examples/basic_usage.py`);
   console.log(`\n✅ Python models generation completed!`);
 }
