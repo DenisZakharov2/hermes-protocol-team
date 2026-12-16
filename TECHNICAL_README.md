@@ -52,7 +52,7 @@ npm test
 npm run validate
 ```
 
-> **Примечание:** Файлы `.nvmrc` и `.node-version` в корне репозитория фиксируют версию 22.22.2. Менеджеры версий (nvm, fnm, volta) автоматически подхватят её при входе в директорию проекта.
+> **Примечание:** Файлы `.nvmrc` и `.node-version` в корне репозитория фиксируют версию Node (единый источник пина; `engines` в `package.json` задаёт минимум). CI читает `.node-version` (`node-version-file`), менеджеры версий (nvm, fnm, volta) подхватят её автоматически при входе в директорию проекта. Dockerfile зеркалит пин отдельной `ARG NODE_VERSION` — Docker не умеет читать файл в `FROM`, при смене версии обновлять оба места.
 
 ---
 
@@ -90,8 +90,8 @@ npx hermes-validate --self-test
 | 3   | Ошибка использования / аргументов |
 | 4   | Файл не найден / невалидный JSON |
 
-**Доступные схемы:**
-`execution_plan`, `research_output`, `product_strategy`, `business_requirements`, `legal_compliance_report`, `evaluation_report`, `orchestration_output`, `flight_log`, `eval_request`, `project_aar`, `brief_schema`, `research_task`, `research_plan`, `synthesist_output`, `agent_tuning_log`, `ba_input_contract`, `product_brief`, `it_landscape`, `legal_review_request`, `regulatory_checklist`
+**Доступные схемы (28):**
+`agent_manifest`, `agent_tuning_log`, `ba_input_contract`, `brief_schema`, `business_requirements`, `clarification_answers`, `clarification_questions`, `eval_request`, `evaluation_report`, `execution_metrics`, `execution_plan`, `execution_request`, `flight_log`, `it_landscape`, `jurisdiction_profile`, `legal_compliance_report`, `legal_review_request`, `orchestration_output`, `precedent`, `product_brief`, `product_strategy`, `project_aar`, `regulatory_checklist`, `research_output`, `research_plan`, `research_task`, `signed_artifact`, `synthesist_output`
 
 ---
 
