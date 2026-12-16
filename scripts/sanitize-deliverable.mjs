@@ -167,7 +167,13 @@ export function sanitizeDeliverable(content, format = 'unknown') {
   // этого что-то осталось (патологическая вложенность) — пустой результат.
   if (stillDangerous(sanitized)) {
     appliedRules.add('assert-failed-strip-tags');
-    sanitized = sanitized.replace(/<[^>]*>/g, '');
+    // Цикл до неподвижной точки: одноразовое удаление тега может пересобрать
+    // новый тег на стыке остатков (`<scr<b>ipt>`); повтор — пока текст меняется.
+    let previous;
+    do {
+      previous = sanitized;
+      sanitized = sanitized.replace(/<[^>]*>/g, '');
+    } while (sanitized !== previous);
     sanitized = applyFixpoint(sanitized, appliedRules);
     sanitized = removeDangerousComments(sanitized, appliedRules);
   }
