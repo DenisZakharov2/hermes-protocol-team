@@ -16,6 +16,7 @@ import {
   legalComplianceInvariantErrors,
   productStrategyInvariantErrors,
   researchOutputInvariantErrors,
+  regulatoryChecklistInvariantErrors,
   orchestrationOutputInvariantErrors,
   projectAarInvariantErrors,
   nonJsonArtifactInvariantErrors,
@@ -979,5 +980,35 @@ describe('legalContourErrors — свежесть as_of_date', () => {
     // Дефолт (без options) сохраняет прежнюю семантику — ошибка свежести.
     const strictErrors = executionPlanInvariantErrors(data, null, undefined);
     expect(strictErrors.some((e) => e.includes('older than 14 days'))).toBe(true);
+  });
+});
+
+// ── Единый SSRF-гейт source_url во всех трёх путях (handoff п.7) ───────────
+
+describe('validateSourceUrl через инварианты (research/legal/regulatory)', () => {
+  it('research: нестандартный порт в sources[].url — ошибка', () => {
+    const errors = researchOutputInvariantErrors({
+      sources: [{ url: 'https://www.cbr.ru:22/news', illustrative: false }],
+    });
+    expect(errors.some((e) => e.includes('sources[0].url port must be empty or 443'))).toBe(true);
+  });
+
+  it('legal: userinfo и порт в compliance_audit.source_url — ошибки', () => {
+    const errors = legalComplianceInvariantErrors({
+      overall_risk_score: 'LOW',
+      legal_status: 'APPROVED',
+      compliance_audit: [
+        { risk_level: 'LOW', source_url: 'https://user:pass@cbr.ru:8443/doc', effective_date: '2026-01-01' },
+      ],
+    });
+    expect(errors.some((e) => e.includes('compliance_audit[0].source_url must not contain userinfo'))).toBe(true);
+    expect(errors.some((e) => e.includes('compliance_audit[0].source_url port must be empty or 443'))).toBe(true);
+  });
+
+  it('regulatory: IP-литерал в checklist_items.source_url — ошибка', () => {
+    const errors = regulatoryChecklistInvariantErrors({
+      checklist_items: [{ source_url: 'https://127.0.0.1/doc', effective_date: '2026-01-01' }],
+    });
+    expect(errors.some((e) => e.includes('checklist_items[0].source_url must not use IP literal'))).toBe(true);
   });
 });

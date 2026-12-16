@@ -67,7 +67,7 @@ describe('JurisdictionLoader — legal_stack_ref валидация', () => {
     spy.mockRestore();
   });
 
-  it('профиль с отсутствующим legal_stack_ref выводит warning', () => {
+  it('профиль с отсутствующим legal_stack_ref — fail-closed throw (handoff п.7)', () => {
     const profile = {
       profile_id: 'TEST_PROFILE_2',
       name: 'Test 2',
@@ -79,14 +79,8 @@ describe('JurisdictionLoader — legal_stack_ref валидация', () => {
       JSON.stringify(profile)
     );
 
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const loader = new JurisdictionLoader(loaderOpts());
-    const loaded = loader.load('TEST_PROFILE_2');
-    expect(loaded.profile_id).toBe('TEST_PROFILE_2');
-    expect(spy).toHaveBeenCalledWith(
-      expect.stringContaining('legal_stack_ref')
-    );
-    spy.mockRestore();
+    expect(() => loader.load('TEST_PROFILE_2')).toThrow(/legal_stack_ref/);
   });
 
   it('профиль без legal_stack_ref загружается без warning', () => {
@@ -138,13 +132,52 @@ describe('JurisdictionLoader — безопасность и кэш', () => {
     fs.rmSync(TMP_DIR, { recursive: true, force: true });
   });
 
-  it('profileId с ../ не выходит за пределы profilesDir', () => {
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('profileId с ../ не выходит за пределы profilesDir (fail-closed throw)', () => {
     const loader = new JurisdictionLoader(loaderOpts());
-    const loaded = loader.load('../secret');
-    expect(loaded.profile_id).not.toBe('SECRET');
-    expect(loaded.source_allowlist).not.toContain('evil.example');
-    spy.mockRestore();
+    expect(() => loader.load('../secret')).toThrow(/Invalid profile_id/);
+  });
+
+  it('несуществующий и битый профиль — throw, а не GLOBAL_FALLBACK', () => {
+    const loader = new JurisdictionLoader(loaderOpts());
+    expect(() => loader.load('NO_SUCH_PROFILE')).toThrow(/Profile not found/);
+    fs.writeFileSync(
+      path.join(TMP_DIR, 'memory/domain_knowledge/jurisdictions/BROKEN.json'),
+      '{not json'
+    );
+    expect(() => loader.load('BROKEN')).toThrow(/Failed to load BROKEN/);
+  });
+
+  it('профиль с IP-литералом, localhost или мусорным доменом в allowlist — throw', () => {
+    const loader = new JurisdictionLoader(loaderOpts());
+    for (const [id, domain] of [
+      ['BADIP', '127.0.0.1'],
+      ['BADLOCAL', 'localhost'],
+      ['BADNAME', 'not a domain!'],
+      ['BADONE', 'singlelabel'],
+    ]) {
+      fs.writeFileSync(
+        path.join(TMP_DIR, `memory/domain_knowledge/jurisdictions/${id}.json`),
+        JSON.stringify({ profile_id: id, source_allowlist: [domain] })
+      );
+      expect(() => loader.load(id), domain).toThrow(/invalid allowlist domain/);
+    }
+  });
+
+  it('профиль с чужим profile_id внутри файла — throw', () => {
+    const loader = new JurisdictionLoader(loaderOpts());
+    fs.writeFileSync(
+      path.join(TMP_DIR, 'memory/domain_knowledge/jurisdictions/MISMATCH.json'),
+      JSON.stringify({ profile_id: 'OTHER', source_allowlist: ['cbr.ru'] })
+    );
+    expect(() => loader.load('MISMATCH')).toThrow(/profile_id/);
+  });
+
+  it('битый глобальный allowlist — throw в loadGlobalFallback', () => {
+    const loader = new JurisdictionLoader({
+      profilesDir: path.join(TMP_DIR, 'memory/domain_knowledge/jurisdictions'),
+      globalAllowlistPath: path.join(TMP_DIR, 'schemas/common/nonexistent.json'),
+    });
+    expect(() => loader.loadGlobalFallback()).toThrow(/Failed to load global allowlist/);
   });
 
   it('закэшированный профиль нельзя мутировать через возвращённый объект', () => {
@@ -155,12 +188,15 @@ describe('JurisdictionLoader — безопасность и кэш', () => {
     expect(second.source_allowlist).toEqual(['cbr.ru']);
   });
 
-  it('isHostAllowed не падает на не-строках и нормализует порт и trailing dot', () => {
+  it('isHostAllowed не падает на не-строках, режет trailing dot, порт/IP/localhost — false', () => {
     const loader = new JurisdictionLoader(loaderOpts());
     expect(loader.isHostAllowed(null, 'GOOD')).toBe(false);
     expect(loader.isHostAllowed(undefined, 'GOOD')).toBe(false);
     expect(loader.isHostAllowed('cbr.ru.', 'GOOD')).toBe(true);
-    expect(loader.isHostAllowed('cbr.ru:8443', 'GOOD')).toBe(true);
+    // hostname из URL порта не содержит; «host:port» — не hostname, не маскируем под домен.
+    expect(loader.isHostAllowed('cbr.ru:8443', 'GOOD')).toBe(false);
+    expect(loader.isHostAllowed('127.0.0.1', 'GOOD')).toBe(false);
+    expect(loader.isHostAllowed('localhost', 'GOOD')).toBe(false);
     expect(loader.isHostAllowed('sub.cbr.ru', 'GOOD')).toBe(true);
     expect(loader.isHostAllowed('evilcbr.ru', 'GOOD')).toBe(false);
   });

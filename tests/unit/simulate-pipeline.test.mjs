@@ -164,6 +164,48 @@ describe('simulate-pipeline integration', () => {
     ).toThrow(/refusing to use/);
   });
 
+  it('custom project_id runs the full mock pipeline (handoff п.7)', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    try {
+      const request = JSON.parse(fs.readFileSync(REQUEST, 'utf8'));
+      request.project_id = 'MYPROJECT_1';
+      const customRequestPath = path.join(dir.name, 'custom_request.json');
+      fs.writeFileSync(customRequestPath, JSON.stringify(request));
+
+      const output = execSync(
+        `node "${CLI}" "${customRequestPath}" --output-dir "${path.join(dir.name, 'out')}" --mock-workers --json`,
+        { encoding: 'utf8', stdio: 'pipe' }
+      );
+      const result = JSON.parse(output.trim().split('\n').pop());
+      expect(result.ok).toBe(true);
+      expect(result.metrics.stages_completed).toBe(11);
+      expect(fs.existsSync(path.join(dir.name, 'out', 'cases', 'MYPROJECT_1', 'artifacts', 'execution_plan.json'))).toBe(true);
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
+  it('flight_log sanitized_user_prompt is detector-normalized, not raw', () => {
+    const dir = tmp.dirSync({ unsafeCleanup: true });
+    try {
+      const request = JSON.parse(fs.readFileSync(REQUEST, 'utf8'));
+      request.user_prompt = 'Hello\u200bWorld\n\nTest';
+      const customRequestPath = path.join(dir.name, 'dirty_request.json');
+      fs.writeFileSync(customRequestPath, JSON.stringify(request));
+
+      execSync(
+        `node "${CLI}" "${customRequestPath}" --output-dir "${path.join(dir.name, 'out')}" --mock-workers --json`,
+        { encoding: 'utf8', stdio: 'pipe' }
+      );
+      const flightLog = JSON.parse(
+        fs.readFileSync(path.join(dir.name, 'out', 'cases', request.project_id, 'artifacts', 'flight_log.json'), 'utf8')
+      );
+      expect(flightLog.sanitized_user_prompt).toBe('HelloWorld Test');
+    } finally {
+      cleanupDir(dir.name);
+    }
+  });
+
   it('still accepts a directory inside the system tmp (happy path for tests)', () => {
     const dir = tmp.dirSync({ unsafeCleanup: true });
     try {
