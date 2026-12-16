@@ -27,8 +27,9 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   initTracer,
   startPipelineSpan,
@@ -38,6 +39,7 @@ import {
 
 import { repoRoot } from './lib/repo-root.mjs';
 import { assertSafeOutputDir } from './lib/output-dir-guard.mjs';
+import { detectPromptInjection } from './detect-prompt-injection.mjs';
 
 const REPO_ROOT = repoRoot;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
@@ -244,6 +246,18 @@ async function mockWorker(stageCode, inputs, projectId, artifactRoot, outputDir,
       if (artifact.artifact_root) {
         artifact.artifact_root = `cases/${projectId}/artifacts/`;
       }
+      if (artifactName === 'execution_plan' && Array.isArray(artifact.stages)) {
+        // Пример плана — финальный снапшот (все стадии COMPLETED). На стадии
+        // PLAN_APPROVAL будущие гейты ещё не пройдены: FINAL_GATE=COMPLETED
+        // требует orchestration_output того же project_id, которого у
+        // кастомного проекта в examples/ нет — standalone-валидация bin
+        // падала, и кастомный project_id ломал весь mock-режим (handoff п.7).
+        for (const stage of artifact.stages) {
+          if (stage.stage_code !== 'PLAN_APPROVAL' && stage.status === 'COMPLETED') {
+            stage.status = 'PENDING';
+          }
+        }
+      }
       return artifact;
     }
   }
@@ -398,22 +412,24 @@ function generateMinimalArtifact(stageCode, projectId, artifactRoot) {
   }
 }
 
-// Validate artifact using validate-json.mjs logic (reused via require)
+// Validate artifact using the CLI validator via subprocess for consistency.
+// execFileSync с массивом аргументов: путь репозитория с shell-метасимволами
+// ($(…), кавычки) не интерпретируется шеллом (handoff п.7: shell-инъекция
+// через имя каталога репозитория). Временный файл — в случайном mkdtempSync
+// каталоге, а не по предсказуемому имени в общем /tmp.
 async function validateArtifact(artifact, schemaName) {
-  // Use the CLI validator via subprocess for consistency
-  const tmpFile = path.join('/tmp', `hermes-validate-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
-  fs.writeFileSync(tmpFile, JSON.stringify(artifact, null, 2));
-
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-validate-'));
+  const tmpFile = path.join(tmpDir, 'artifact.json');
   try {
+    fs.writeFileSync(tmpFile, JSON.stringify(artifact, null, 2));
     const validatorPath = path.join(REPO_ROOT, 'bin/hermes-validate.mjs');
-    const result = execSync(
-      `node "${validatorPath}" ${tmpFile} --schema ${schemaName} --json`,
+    const result = execFileSync(
+      'node',
+      [validatorPath, tmpFile, '--schema', schemaName, '--json'],
       { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30000 }
     );
-    fs.unlinkSync(tmpFile);
     return JSON.parse(result);
   } catch (error) {
-    fs.unlinkSync(tmpFile);
     if (error.stdout) {
       try {
         return JSON.parse(error.stdout.toString());
@@ -422,6 +438,8 @@ async function validateArtifact(artifact, schemaName) {
       }
     }
     return { ok: false, exitCode: error.status || 1, errors: [error.message], phase: 'error' };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
@@ -462,7 +480,10 @@ async function simulatePipeline(executionRequest, options = {}) {
   const flightLog = {
     project_id: projectId,
     agent_id: 'hermes-orchestrator',
-    sanitized_user_prompt: executionRequest.user_prompt || 'Simulated execution request',
+    // Нормализация детектором, а не сырой user_prompt (handoff п.7):
+    // поле называется sanitized_user_prompt, значит значение обязано быть
+    // результатом detectPromptInjection().normalized.
+    sanitized_user_prompt: detectPromptInjection(executionRequest.user_prompt || 'Simulated execution request').normalized,
     entries: [],
   };
 

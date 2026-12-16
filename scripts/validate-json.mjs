@@ -1,11 +1,18 @@
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { enterRepoRoot } from './lib/repo-root.mjs';
 import crypto from 'node:crypto';
 import { computeContentHash } from './lib/signed-artifact.mjs';
+import {
+  validateSourceUrl,
+  isValidAllowlistDomain,
+  hostWithoutBrackets,
+  isForbiddenIpv4,
+  isForbiddenIpv6,
+  isAllowedSourceHost as isAllowedByList,
+} from './lib/source-url.mjs';
 
 enterRepoRoot();
 
@@ -258,13 +265,7 @@ function loadSourceAllowlist() {
 
   const normalized = new Set();
   for (const domain of domains) {
-    if (
-      typeof domain !== 'string' ||
-      domain.length === 0 ||
-      domain.startsWith('.') ||
-      domain.endsWith('.') ||
-      !/^[a-z0-9.-]+$/i.test(domain)
-    ) {
+    if (!isValidAllowlistDomain(domain)) {
       console.error(`❌ ${SOURCE_ALLOWLIST_PATH}: недопустимый домен "${domain}"`);
       process.exit(1);
     }
@@ -276,63 +277,10 @@ function loadSourceAllowlist() {
 
 const SOURCE_ALLOWLIST = loadSourceAllowlist();
 
-function hostWithoutBrackets(hostname) {
-  return hostname.replace(/^\[|\]$/g, '').toLowerCase();
-}
-
-function isForbiddenIpv4(ip) {
-  const parts = ip.split('.').map((part) => Number(part));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
-    return false;
-  }
-  const [a, b] = parts;
-  return (
-    a === 0 || // 0.0.0.0/8 (включая 0.0.0.0)
-    a === 10 || // 10.0.0.0/8
-    a === 127 || // 127.0.0.0/8
-    (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 (CGNAT)
-    (a === 169 && b === 254) || // 169.254.0.0/16
-    (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
-    (a === 192 && b === 168) // 192.168.0.0/16
-  );
-}
-
-function ipv4FromMappedIpv6(ip) {
-  const lower = ip.toLowerCase();
-  if (!lower.startsWith('::ffff:')) return null;
-
-  const tail = lower.slice('::ffff:'.length);
-  if (net.isIP(tail) === 4) return tail;
-
-  const match = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(tail);
-  if (!match) return null;
-
-  const high = parseInt(match[1], 16);
-  const low = parseInt(match[2], 16);
-  return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
-}
-
-function isForbiddenIpv6(ip) {
-  const lower = ip.toLowerCase();
-  if (lower === '::' || lower === '::1') return true;
-
-  // IPv4-mapped IPv6 (::ffff:a.b.c.d / ::ffff:xxxx:xxxx) — проверяем вложенный IPv4.
-  const mapped = ipv4FromMappedIpv6(lower);
-  if (mapped) return isForbiddenIpv4(mapped);
-
-  const first = lower.split(':')[0];
-  const firstHextet = first === '' ? 0 : parseInt(first, 16);
-  if (!Number.isInteger(firstHextet)) return false;
-
-  // fc00::/7 (unique local) и fe80::/10 (link-local).
-  return (firstHextet >= 0xfc00 && firstHextet <= 0xfdff) ||
-    (firstHextet >= 0xfe80 && firstHextet <= 0xfebf);
-}
-
+// hostWithoutBrackets/isForbiddenIpv4/isForbiddenIpv6 — импорт из lib/source-url.mjs
+// (единый SSRF-гейт обоих валидаторов); здесь только обёртка с репозиторным allow-list.
 function isAllowedSourceHost(host) {
-  return [...SOURCE_ALLOWLIST].some(
-    (allowed) => host === allowed || host.endsWith(`.${allowed}`)
-  );
+  return isAllowedByList(host, SOURCE_ALLOWLIST);
 }
 
 // Нормативный пайплайн читаем из execution_plan.schema.json — единственного источника истины.
@@ -667,21 +615,12 @@ function legalComplianceInvariantErrors(data, _validators, _orchestrationOutput,
   audit.forEach((item, index) => {
     const sourceUrl = item.source_url;
     if (typeof sourceUrl === 'string' && sourceUrl.length > 0) {
-      let parsed;
-      try {
-        parsed = new URL(sourceUrl);
-      } catch {
-        errors.push(`compliance_audit[${index}].source_url is not a valid URL`);
-      }
-      if (parsed) {
-        const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
-        if (!isAllowedSourceHost(host)) {
-          errors.push(`compliance_audit[${index}].source_url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`);
-        }
-        if (parsed.protocol !== 'https:') {
-          errors.push(`compliance_audit[${index}].source_url must use HTTPS`);
-        }
-      }
+      const { errors: urlErrors } = validateSourceUrl(sourceUrl, {
+        label: `compliance_audit[${index}].source_url`,
+        allowedHosts: SOURCE_ALLOWLIST,
+        allowlistPath: SOURCE_ALLOWLIST_PATH,
+      });
+      errors.push(...urlErrors);
     }
     const effDate = item.effective_date;
     if (typeof effDate === 'string' && effDate.length > 0) {
@@ -951,58 +890,15 @@ function researchOutputInvariantErrors(data) {
     const url = source?.url;
     if (typeof url !== 'string' || url.length === 0) return;
 
-    let parsed;
-    try {
-      parsed = new URL(url);
-    } catch {
-      errors.push(`sources[${index}].url is not a valid URL`);
-      return;
-    }
-
-    // 1. HTTPS обязателен (pattern в схеме — первый барьер, здесь defense-in-depth).
-    if (parsed.protocol !== 'https:') {
-      errors.push(`sources[${index}].url must use HTTPS`);
-    }
-
-    // 2. Userinfo (user:pass@host) маскирует реальный хост — запрещён.
-    if (parsed.username || parsed.password) {
-      errors.push(`sources[${index}].url must not contain userinfo (user:pass@)`);
-    }
-
-    // 3. Host сравниваем после new URL(), а не по подстроке.
-    const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
-    if (host.length === 0) {
-      errors.push(`sources[${index}].url has an empty host`);
-      return;
-    }
-
-    // 4. Любой IP-литерал запрещён; приватные/loopback/link-local — отдельная ошибка.
-    const ipVersion = net.isIP(host);
-    if (ipVersion !== 0) {
-      errors.push(`sources[${index}].url must not use IP literal as host`);
-      const forbidden = ipVersion === 4 ? isForbiddenIpv4(host) : isForbiddenIpv6(host);
-      if (forbidden) {
-        errors.push(
-          `sources[${index}].url host "${host}" is forbidden (localhost/link-local/private IP)`
-        );
-      }
-      return;
-    }
-
-    // 5. localhost и его поддомены запрещены даже без IP-литерала.
-    if (host === 'localhost' || host.endsWith('.localhost')) {
-      errors.push(
-        `sources[${index}].url host "${host}" is forbidden (localhost/link-local/private IP)`
-      );
-      return;
-    }
-
-    // 6. Allow-list доменов: точное совпадение или поддомен (не подстрока).
-    if (!isAllowedSourceHost(host)) {
-      errors.push(
-        `sources[${index}].url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`
-      );
-    }
+    // Единый SSRF-гейт: HTTPS, без userinfo, порт пуст/443, без IP-литералов
+    // и localhost, host в allow-list (lib/source-url.mjs).
+    const { errors: urlErrors, parsed, blocked } = validateSourceUrl(url, {
+      label: `sources[${index}].url`,
+      allowedHosts: SOURCE_ALLOWLIST,
+      allowlistPath: SOURCE_ALLOWLIST_PATH,
+    });
+    errors.push(...urlErrors);
+    if (blocked) return;
 
     // 7. Первичный источник должен указывать на конкретную страницу, а не на корень раздела.
     // Эвристика: pathname != "/", в пути есть хотя бы один непустой сегмент; pathname,
@@ -1218,21 +1114,12 @@ function regulatoryChecklistInvariantErrors(data, _validators, _orchestrationOut
   items.forEach((item, index) => {
     const sourceUrl = item.source_url;
     if (typeof sourceUrl === 'string' && sourceUrl.length > 0) {
-      let parsed;
-      try {
-        parsed = new URL(sourceUrl);
-      } catch {
-        errors.push(`checklist_items[${index}].source_url is not a valid URL`);
-      }
-      if (parsed) {
-        const host = hostWithoutBrackets(parsed.hostname).replace(/\.$/, '');
-        if (!isAllowedSourceHost(host)) {
-          errors.push(`checklist_items[${index}].source_url host "${host}" not in allow-list (${SOURCE_ALLOWLIST_PATH})`);
-        }
-        if (parsed.protocol !== 'https:') {
-          errors.push(`checklist_items[${index}].source_url must use HTTPS`);
-        }
-      }
+      const { errors: urlErrors } = validateSourceUrl(sourceUrl, {
+        label: `checklist_items[${index}].source_url`,
+        allowedHosts: SOURCE_ALLOWLIST,
+        allowlistPath: SOURCE_ALLOWLIST_PATH,
+      });
+      errors.push(...urlErrors);
     }
     const effDate = item.effective_date;
     if (typeof effDate === 'string' && effDate.length > 0) {
@@ -1942,6 +1829,7 @@ export {
   evaluationReportInvariantErrors,
   legalComplianceInvariantErrors,
   productStrategyInvariantErrors,
+  regulatoryChecklistInvariantErrors,
   orchestrationOutputInvariantErrors,
   nonJsonArtifactInvariantErrors,
   evalRequestInvariantErrors,

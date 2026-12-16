@@ -80,6 +80,21 @@ describe('bin/hermes-validate CLI', () => {
     }
   });
 
+  it('rejects non-standard port in research source URL (unified SSRF gate)', () => {
+    const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-port-probe-'));
+    const probePath = path.join(probeDir, 'research_output.json');
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'examples/research_output.example.json'), 'utf8'));
+      data.sources[0].url = 'https://www.cbr.ru:22/news';
+      fs.writeFileSync(probePath, JSON.stringify(data));
+      const { exitCode, stderr } = runCLI([probePath, '--schema', 'research_output']);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain('port must be empty or 443');
+    } finally {
+      fs.rmSync(probeDir, { recursive: true, force: true });
+    }
+  });
+
   it('validates signed_artifact example without --schema flag', () => {
     const { exitCode, stdout } = runCLI(['examples/signed_artifact.example.json']);
     expect(exitCode).toBe(0);

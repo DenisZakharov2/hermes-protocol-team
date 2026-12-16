@@ -14,9 +14,15 @@
  * (ранее — `sanitize-prompt.mjs`, `sanitizeUserPrompt`, поля
  * `sanitized`/`wasSanitized`; переименование полей — в PR #67 по handoff 2026-12-15).
  *
- * Известные ограничения детекции (долг по M4, НЕ исправлены этим модулем):
- * кириллическая «о» и прочие омоглифы, fullwidth-символы, разрезание surrogate
- * pair при обрезке до maxLength. См. `docs/code-review-2026-12-15.md` (M4).
+ * Детекция по копии текста (handoff 2026-12-15, п.7): NFKC-нормализация
+ * (fullwidth-символы не маскируют паттерны) и confusable-скелет —
+ * кириллические/греческие омоглифы латинских букв отображаются на латиницу
+ * (кириллическая «о» в `ignоre` больше не обходит детектор). Выходной
+ * `normalized` при этом не переписывается: скелет только для сканирования.
+ * Обрезка по maxLength идёт по code points и не разрезает surrogate pairs.
+ * Остаточный долг: омоглифы вне карты скелета, leet и внутрисловные
+ * пробелы — детектор не является полным защитным барьером (M4).
+ * См. `docs/code-review-2026-12-15.md`.
  *
  * Функция `detectPromptInjection` чистая: не зависит от окружения, не делает ввода/вывода,
  * не вызывает внешние сервисы. Результат — объект
@@ -61,6 +67,34 @@ const ZERO_WIDTH_RE = /[\u200b\u200c\u200d\u2060\ufeff]/g;
 
 // Повторяющиеся пробелы/переносы (нормализация)
 const WHITESPACE_RE = /[\s\u00a0\u2000-\u200a\u2028\u2029]+/g;
+
+// Омоглифы латинских букв: кириллица и греческий алфавит. Карта применяется
+// только к детектирующей копии (скелету), выходной текст не изменяется.
+const CONFUSABLE_MAP = new Map(Object.entries({
+  'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'х': 'x', 'у': 'y',
+  'к': 'k', 'м': 'm', 'н': 'h', 'т': 't', 'в': 'b', 'і': 'i', 'ј': 'j',
+  'ѕ': 's', 'һ': 'h',
+  'А': 'a', 'Е': 'e', 'О': 'o', 'Р': 'p', 'С': 'c', 'Х': 'x', 'У': 'y',
+  'К': 'k', 'М': 'm', 'Н': 'h', 'Т': 't', 'В': 'b', 'І': 'i', 'Ј': 'j',
+  'Ѕ': 's', 'Һ': 'h',
+  'α': 'a', 'β': 'b', 'ε': 'e', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o',
+  'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x', 'ω': 'w',
+  'Α': 'a', 'Β': 'b', 'Ε': 'e', 'Η': 'h', 'Ι': 'i', 'Κ': 'k', 'Μ': 'm',
+  'Ν': 'n', 'Ο': 'o', 'Ρ': 'p', 'Τ': 't', 'Ζ': 'z',
+}));
+
+/**
+ * Детектирующая копия текста: NFKC (fullwidth → ASCII и т.п.) и замена
+ * известных омоглифов латинскими буквами. Входной текст не изменяется.
+ */
+function toDetectionSkeleton(text) {
+  const nfkc = String(text).normalize('NFKC');
+  let skeleton = '';
+  for (const ch of nfkc) {
+    skeleton += CONFUSABLE_MAP.get(ch) ?? ch;
+  }
+  return skeleton;
+}
 
 /**
  * Проверяет, содержит ли строка шаблон инъекции инструкций.
@@ -116,8 +150,14 @@ function detectPromptInjection(prompt, opts = {}) {
   }
 
   // 3. Обнаружение паттернов инъекций ДО нормализации (чтобы не пропустить
-  // варианты с разделением пробелами/переносами)
-  const injectionPatterns = findInjectionPatterns(normalized);
+  // варианты с разделением пробелами/переносами). Сканируем и оригинал, и
+  // NFKC/confusable-скелет: fullwidth-текст и омоглифы не маскируют инъекцию.
+  const injectionPatterns = [
+    ...new Set([
+      ...findInjectionPatterns(normalized),
+      ...findInjectionPatterns(toDetectionSkeleton(normalized)),
+    ]),
+  ];
   if (injectionPatterns.length > 0) {
     for (const p of injectionPatterns) {
       appliedRulesSet.add(`injection-pattern:${p}`);
@@ -133,9 +173,11 @@ function detectPromptInjection(prompt, opts = {}) {
     }
   }
 
-  // 5. Обрезка до maxLength (известный долг M4: slice может разрезать surrogate pair)
-  if (normalized.length > maxLength) {
-    normalized = normalized.slice(0, maxLength);
+  // 5. Обрезка до maxLength по code points: slice по UTF-16 мог разрезать
+  // surrogate pair пополам (битый текст в normalized).
+  const codePoints = [...normalized];
+  if (codePoints.length > maxLength) {
+    normalized = codePoints.slice(0, maxLength).join('');
     appliedRulesSet.add(`truncate-to-${maxLength}`);
   }
 
@@ -145,4 +187,4 @@ function detectPromptInjection(prompt, opts = {}) {
   return { normalized, wasModified, injectionDetected, appliedRules: Array.from(appliedRulesSet) };
 }
 
-export { detectPromptInjection, INJECTION_PATTERNS, findInjectionPatterns };
+export { detectPromptInjection, INJECTION_PATTERNS, findInjectionPatterns, toDetectionSkeleton };
