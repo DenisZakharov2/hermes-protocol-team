@@ -17,36 +17,34 @@ import { repoRoot } from './lib/repo-root.mjs';
 const SCHEMAS_DIR = path.join(repoRoot, 'schemas');
 const OUTPUT_DIR = path.join(repoRoot, 'types');
 
+// Все схемы — скан schemas/ (handoff п.5/H10): раньше список был
+// захардкожен (23 из 28 контрактов), отсутствующие молча не получали типов.
+function listSchemaFiles(dir, base = '') {
+  const result = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const relative = base ? `${base}/${entry.name}` : entry.name;
+    const absolute = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      result.push(...listSchemaFiles(absolute, relative));
+    } else if (entry.name.endsWith('.schema.json')) {
+      result.push(relative.split(path.sep).join('/'));
+    }
+  }
+  return result;
+}
+
+const EXCLUDED_TYPES_SCHEMAS = new Set([
+  // Сюда добавлять только с обоснованием в комментарии.
+]);
+
 // All schema files including definitions
-const ALL_SCHEMA_FILES = [
-  'common/definitions.schema.json',
-  'agent_tuning_log.schema.json',
-  'ba_input_contract.schema.json',
-  'brief_schema.schema.json',
-  'business_requirements.schema.json',
-  'clarification_answers.schema.json',
-  'clarification_questions.schema.json',
-  'eval_request.schema.json',
-  'evaluation_report.schema.json',
-  'execution_plan.schema.json',
-  'execution_request.schema.json',
-  'flight_log.schema.json',
-  'it_landscape.schema.json',
-  'legal_compliance_report.schema.json',
-  'legal_review_request.schema.json',
-  'orchestration_output.schema.json',
-  'product_brief.schema.json',
-  'product_strategy.schema.json',
-  'project_aar.schema.json',
-  'regulatory_checklist.schema.json',
-  'research_output.schema.json',
-  'research_plan.schema.json',
-  'research_task.schema.json',
-  'synthesist_output.schema.json',
-];
+const ALL_SCHEMA_FILES = listSchemaFiles(SCHEMAS_DIR);
 
 // Schemas to generate types for (excluding definitions)
-const TARGET_SCHEMA_FILES = ALL_SCHEMA_FILES.filter(f => !f.startsWith('common/'));
+const TARGET_SCHEMA_FILES = ALL_SCHEMA_FILES.filter((f) => {
+  const base = path.basename(f, '.schema.json');
+  return !f.startsWith('common/') && !EXCLUDED_TYPES_SCHEMAS.has(base);
+});
 
 const URN_PREFIX = 'urn:hermes-protocol:schemas:';
 const HTTPS_PREFIX = 'https://hermes-protocol.example/schemas/';

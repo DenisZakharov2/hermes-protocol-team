@@ -158,7 +158,7 @@ node scripts/simulate-pipeline.mjs examples/execution_request.example.json --jso
 
 ## TypeScript типы из JSON Schema (`generate:types`)
 
-Сгенерированные TypeScript объявления (`.d.ts`) есть для 23 из 28 контрактных схем (генератор пока не покрывает `agent_manifest`, `execution_metrics`, `jurisdiction_profile`, `precedent`, `signed_artifact`):
+Сгенерированные TypeScript объявления (`.d.ts`) есть для всех 28 контрактных схем (генератор сканирует `schemas/`; типы остаются локальным артефактом — в git не трекаются и в CI не проверяются на свежесть):
 
 ```bash
 # Генерация типов (создаёт/обновляет папку types/)

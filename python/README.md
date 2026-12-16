@@ -24,7 +24,7 @@ from hermes_protocol import (
     LegalComplianceReport,
     EvaluationReport,
     OrchestrationOutput,
-    ProjectAAR,
+    ProjectAar,
     # Enums
     AgentId,
     DomainContext,
@@ -56,31 +56,38 @@ parsed = ExecutionRequest.model_validate_json(json_string)
 
 ## Available Models
 
-### Contract Schemas (21)
+### Contract Schemas (28)
 
 | Model | Description |
 |-------|-------------|
-| `ExecutionRequest` | Customer request to start project |
-| `ExecutionPlan` | Pipeline execution plan with stages |
-| `OrchestrationOutput` | Final orchestrator output |
-| `ProjectAAR` | After Action Review |
-| `ITLandscape` | IT systems landscape |
-| `ResearchTask` | Research task definition |
-| `ResearchPlan` | Internal research plan |
-| `ResearchOutput` | Research results with sources |
-| `ProductBrief` | Product brief for PM |
-| `ProductStrategy` | Product strategy & financial model |
-| `BAInputContract` | Business analyst input |
-| `BusinessRequirements` | BRD, Gherkin, NFR |
-| `RegulatoryChecklist` | Regulatory requirements |
-| `LegalReviewRequest` | Legal review request |
-| `LegalComplianceReport` | Legal compliance report |
+| `AgentManifest` | Agent manifest (model/provider routing defaults) |
+| `AgentTuningLog` | Agent tuning log |
+| `BaInputContract` | Business analyst input |
 | `BriefSchema` | Synthesis brief |
-| `SynthesistOutput` | Rendered document output |
+| `BusinessRequirements` | BRD, Gherkin, NFR |
+| `ClarificationAnswers` | Ответы заказчика на уточняющие вопросы synthesist. |
+| `ClarificationQuestions` | Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator). |
 | `EvalRequest` | Quality evaluation request |
 | `EvaluationReport` | Quality audit report |
-| `AgentTuningLog` | Agent tuning log |
+| `ExecutionMetrics` | Execution metrics per stage |
+| `ExecutionPlan` | Pipeline execution plan with stages |
+| `ExecutionRequest` | Customer request to start project |
 | `FlightLog` | Agent flight log |
+| `ItLandscape` | IT systems landscape |
+| `JurisdictionProfile` | Jurisdiction profile (source allowlist) |
+| `LegalComplianceReport` | Legal compliance report |
+| `LegalReviewRequest` | Legal review request |
+| `OrchestrationOutput` | Final orchestrator output |
+| `Precedent` | Project precedent (approved knowledge artifact) |
+| `ProductBrief` | Product brief for PM |
+| `ProductStrategy` | Product strategy & financial model |
+| `ProjectAar` | After Action Review |
+| `RegulatoryChecklist` | Regulatory requirements |
+| `ResearchOutput` | Research results with sources |
+| `ResearchPlan` | Internal research plan |
+| `ResearchTask` | Research task definition |
+| `SignedArtifact` | Signed artifact envelope (content_hash + signature) |
+| `SynthesistOutput` | Rendered document output |
 
 ### Common Definitions (Enums & Types)
 

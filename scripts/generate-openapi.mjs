@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Generate OpenAPI 3.0 specification from Hermes Protocol JSON schemas.
+ * Generate OpenAPI 3.1 specification from Hermes Protocol JSON schemas.
+ * (3.1, а не 3.0: конвертер эмитит 3.1-конструкции — const, числовые
+ * exclusiveMinimum/exclusiveMaximum; объявлять 3.0.3 было невалидно.)
  *
  * Creates a complete OpenAPI spec with:
  * - All 21 contract schemas as components
@@ -43,17 +45,34 @@ function loadSchema(relativePath) {
   return JSON.parse(content);
 }
 
-function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents) {
-  // Handle $ref to common definitions
+function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents, rootSchema) {
+  // Handle $ref to a definition (urn/https на любую схему либо локальный
+  // #/definitions/<Name>): всё сводим к локальным компонентам. Внешние
+  // https-ref'ы на hermes-protocol.example раньше протекали в выход как есть.
   if (jsonSchema.$ref) {
     const ref = jsonSchema.$ref;
-    if (ref.startsWith('urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/')) {
-      const defName = ref.split('/').pop();
-      return { $ref: `#/components/schemas/${defName}` };
+    const defMatch = ref.match(/#\/(?:definitions|\$defs)\/([^/]+)$/);
+    const isDefinitionRef =
+      ref.startsWith('#/definitions/') ||
+      ref.startsWith('#/$defs/') ||
+      ref.startsWith('urn:') ||
+      ref.startsWith('https://hermes-protocol.example/');
+    if (defMatch && isDefinitionRef) {
+      return { $ref: `#/components/schemas/${defMatch[1]}` };
     }
-    if (ref.startsWith('#/definitions/')) {
-      const defName = ref.split('/').pop();
-      return { $ref: `#/components/schemas/${defName}` };
+    // Локальные ref'ы внутри исходной схемы (#/properties/... в if/then
+    // условиях) инлайним по исходному документу: конвертер перестраивает
+    // структуру, и указатель внутрь компонента был бы висячим.
+    if (rootSchema && ref.startsWith('#/')) {
+      let target = rootSchema;
+      for (const segment of ref.slice(2).split('/')) {
+        const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
+        target = target?.[key];
+        if (target === undefined) break;
+      }
+      if (target !== undefined) {
+        return convertJsonSchemaToOpenAPI(target, openApiComponents, rootSchema);
+      }
     }
     return { $ref: ref };
   }
@@ -79,21 +98,32 @@ function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents) {
   // Handle allOf, anyOf, oneOf
   if (jsonSchema.allOf) {
     return {
-      allOf: jsonSchema.allOf.map(s => convertJsonSchemaToOpenAPI(s, openApiComponents)),
+      allOf: jsonSchema.allOf.map(s => convertJsonSchemaToOpenAPI(s, openApiComponents, rootSchema)),
       description: jsonSchema.description
     };
   }
   if (jsonSchema.anyOf) {
     return {
-      anyOf: jsonSchema.anyOf.map(s => convertJsonSchemaToOpenAPI(s, openApiComponents)),
+      anyOf: jsonSchema.anyOf.map(s => convertJsonSchemaToOpenAPI(s, openApiComponents, rootSchema)),
       description: jsonSchema.description
     };
   }
   if (jsonSchema.oneOf) {
     return {
-      oneOf: jsonSchema.oneOf.map(s => convertJsonSchemaToOpenAPI(s, openApiComponents)),
+      oneOf: jsonSchema.oneOf.map(s => convertJsonSchemaToOpenAPI(s, openApiComponents, rootSchema)),
       description: jsonSchema.description
     };
+  }
+
+  // Handle if/then/else/not conditional subschemas (встречаются в исходных
+  // схемах; раньше уходили в fallback как есть с висячими локальными ref'ами)
+  if (jsonSchema.if || jsonSchema.then || jsonSchema.else || jsonSchema.not) {
+    const conditional = {};
+    for (const kw of ['if', 'then', 'else', 'not']) {
+      if (jsonSchema[kw]) conditional[kw] = convertJsonSchemaToOpenAPI(jsonSchema[kw], openApiComponents, rootSchema);
+    }
+    if (jsonSchema.description) conditional.description = jsonSchema.description;
+    return conditional;
   }
 
   // Handle object type
@@ -106,7 +136,7 @@ function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents) {
     if (jsonSchema.properties) {
       result.properties = {};
       for (const [propName, propSchema] of Object.entries(jsonSchema.properties)) {
-        result.properties[propName] = convertJsonSchemaToOpenAPI(propSchema, openApiComponents);
+        result.properties[propName] = convertJsonSchemaToOpenAPI(propSchema, openApiComponents, rootSchema);
       }
     }
 
@@ -117,7 +147,7 @@ function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents) {
     if (jsonSchema.additionalProperties === false) {
       result.additionalProperties = false;
     } else if (typeof jsonSchema.additionalProperties === 'object') {
-      result.additionalProperties = convertJsonSchemaToOpenAPI(jsonSchema.additionalProperties, openApiComponents);
+      result.additionalProperties = convertJsonSchemaToOpenAPI(jsonSchema.additionalProperties, openApiComponents, rootSchema);
     }
 
     if (jsonSchema.minProperties !== undefined) result.minProperties = jsonSchema.minProperties;
@@ -134,7 +164,7 @@ function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents) {
     };
 
     if (jsonSchema.items) {
-      result.items = convertJsonSchemaToOpenAPI(jsonSchema.items, openApiComponents);
+      result.items = convertJsonSchemaToOpenAPI(jsonSchema.items, openApiComponents, rootSchema);
     }
 
     if (jsonSchema.minItems !== undefined) result.minItems = jsonSchema.minItems;
@@ -196,7 +226,7 @@ function convertJsonSchemaToOpenAPI(jsonSchema, openApiComponents) {
 }
 
 function generateOpenAPISpec() {
-  console.log('📝 Generating OpenAPI 3.0 specification...\n');
+  console.log('📝 Generating OpenAPI 3.1 specification...\n');
 
   const schemaFiles = listSchemaFiles(schemasDir);
   const schemas = {};
@@ -210,7 +240,7 @@ function generateOpenAPISpec() {
 
   // Start building OpenAPI spec
   const openApiSpec = {
-    openapi: '3.0.3',
+    openapi: '3.1.0',
     info: {
       title: 'Hermes Protocol API',
       version: pkgVersion,
@@ -462,32 +492,40 @@ All endpoints require authentication via API Key or Bearer Token.
     paths: {}
   };
 
-  // Convert common definitions first
-  const definitionsSchema = schemas['definitions'] || loadSchema('common/definitions.schema.json');
-  if (definitionsSchema.definitions) {
-    for (const [defName, defSchema] of Object.entries(definitionsSchema.definitions)) {
-      openApiSpec.components.schemas[defName] = convertJsonSchemaToOpenAPI(defSchema, openApiSpec.components);
+  // Convert definitions first — из ВСЕХ схем (handoff п.5/H10): раньше
+  // брались только common, из-за чего локальные определения чужих схем
+  // (StageCode из execution_plan) оставались висячими $ref'ами.
+  // Коллизия имени с разным содержимым — явная ошибка генератора.
+  const collectedDefinitions = new Map();
+  for (const [sourceName, schema] of Object.entries(schemas)) {
+    for (const [defName, defSchema] of Object.entries(schema.definitions || {})) {
+      const previous = collectedDefinitions.get(defName);
+      if (previous && JSON.stringify(previous.schema) !== JSON.stringify(defSchema)) {
+        throw new Error(`OpenAPI definition collision: "${defName}" in ${previous.source} vs ${sourceName} with different content`);
+      }
+      collectedDefinitions.set(defName, { schema: defSchema, source: sourceName });
     }
   }
+  for (const [defName, { schema: defSchema }] of collectedDefinitions) {
+    openApiSpec.components.schemas[defName] = convertJsonSchemaToOpenAPI(defSchema, openApiSpec.components, defSchema);
+  }
 
-  // Convert contract schemas
-  const contractSchemas = [
-    'execution_request', 'execution_plan', 'orchestration_output', 'project_aar',
-    'it_landscape', 'research_task', 'research_plan', 'research_output',
-    'product_brief', 'product_strategy',
-    'ba_input_contract', 'business_requirements',
-    'regulatory_checklist', 'legal_review_request', 'legal_compliance_report',
-    'brief_schema', 'synthesist_output',
-    'clarification_questions', 'clarification_answers',
-    'eval_request', 'evaluation_report',
-    'agent_tuning_log', 'flight_log'
-  ];
+  // Convert contract schemas — скан schemas/ минус явный EXCLUDED (handoff п.5/H10).
+  const EXCLUDED_OPENAPI_SCHEMAS = new Set([
+    // Сюда добавлять только с обоснованием в комментарии.
+  ]);
+  const contractSchemas = Object.keys(schemas)
+    .filter((name) => name !== 'definitions' && !EXCLUDED_OPENAPI_SCHEMAS.has(name))
+    .sort();
 
   for (const schemaName of contractSchemas) {
-    if (schemas[schemaName]) {
+    if (!schemas[schemaName]) {
+      throw new Error(`Contract schema "${schemaName}" disappeared between scan and generation`);
+    }
+    {
       // Remove $id, $schema, and x-i18n for OpenAPI
       const { $id, $schema, 'x-i18n': _, ...cleanSchema } = schemas[schemaName];
-      openApiSpec.components.schemas[schemaName] = convertJsonSchemaToOpenAPI(cleanSchema, openApiSpec.components);
+      openApiSpec.components.schemas[schemaName] = convertJsonSchemaToOpenAPI(cleanSchema, openApiSpec.components, cleanSchema);
     }
   }
 
@@ -1232,7 +1270,53 @@ All endpoints require authentication via API Key or Bearer Token.
     }
   };
 
+  validateOpenApiSpec(openApiSpec);
+
   return openApiSpec;
+}
+
+/**
+ * Валидация собранной спецификации: все $ref обязаны разрешаться локально,
+ * внешних ссылок быть не должно. Раньше в выход протекали висячий
+ * StageCode и https-ref на hermes-protocol.example — теперь это fail генерации.
+ */
+function validateOpenApiSpec(spec) {
+  const problems = [];
+  if (!String(spec.openapi).startsWith('3.1')) {
+    problems.push(`declared openapi version "${spec.openapi}" != 3.1.x (конструкции const/exclusiveMinimum требуют 3.1)`);
+  }
+  const resolvePointer = (ref) => {
+    let node = spec;
+    for (const segment of ref.slice(2).split('/')) {
+      const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
+      if (node === null || typeof node !== 'object' || !(key in node)) return false;
+      node = node[key];
+    }
+    return true;
+  };
+  const walk = (value, at) => {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => walk(item, `${at}[${i}]`));
+      return;
+    }
+    if (value && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (!child.startsWith('#/')) {
+            problems.push(`external $ref "${child}" at ${at}`);
+          } else if (!resolvePointer(child)) {
+            problems.push(`dangling $ref "${child}" at ${at}`);
+          }
+        } else {
+          walk(child, `${at}.${key}`);
+        }
+      }
+    }
+  };
+  walk(spec, '$');
+  if (problems.length > 0) {
+    throw new Error(`OpenAPI self-validation failed:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
 }
 
 // Main execution

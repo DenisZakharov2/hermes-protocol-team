@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: Hermes Protocol API
   version: 5.5.1
@@ -301,48 +301,811 @@ components:
         - as_of_date
         - sources_checked_at
       additionalProperties: false
-    execution_request:
+    StageCode:
+      type: string
+      enum:
+        - PLAN_APPROVAL
+        - RESEARCH
+        - PRODUCT_STRATEGY
+        - LEGAL_CONCEPT
+        - BUSINESS_REQUIREMENTS
+        - LEGAL_BRD
+        - SYNTHESIS
+        - LEGAL_SYNTHESIS
+        - QUALITY_AUDIT
+        - FINAL_GATE
+        - AAR
+      description: Стабильный код этапа для ссылок и возвратов Self-Healing.
+    MandatoryPipeline:
+      type: array
+      const:
+        - stage_code: PLAN_APPROVAL
+          approval_required: true
+          minimal_depends_on: []
+        - stage_code: RESEARCH
+          approval_required: false
+          minimal_depends_on:
+            - PLAN_APPROVAL
+        - stage_code: PRODUCT_STRATEGY
+          approval_required: false
+          minimal_depends_on:
+            - RESEARCH
+        - stage_code: LEGAL_CONCEPT
+          approval_required: false
+          minimal_depends_on:
+            - PRODUCT_STRATEGY
+        - stage_code: BUSINESS_REQUIREMENTS
+          approval_required: false
+          minimal_depends_on:
+            - LEGAL_CONCEPT
+        - stage_code: LEGAL_BRD
+          approval_required: false
+          minimal_depends_on:
+            - BUSINESS_REQUIREMENTS
+        - stage_code: SYNTHESIS
+          approval_required: false
+          minimal_depends_on:
+            - LEGAL_BRD
+        - stage_code: LEGAL_SYNTHESIS
+          approval_required: false
+          minimal_depends_on:
+            - SYNTHESIS
+        - stage_code: QUALITY_AUDIT
+          approval_required: false
+          minimal_depends_on:
+            - LEGAL_SYNTHESIS
+        - stage_code: FINAL_GATE
+          approval_required: true
+          minimal_depends_on:
+            - QUALITY_AUDIT
+        - stage_code: AAR
+          approval_required: false
+          minimal_depends_on:
+            - FINAL_GATE
+      description: >-
+        Нормативный упорядоченный список всех 11 обязательных этапов пайплайна. Порядок фиксирован и не может быть
+        изменен.
+    agent_manifest:
       type: object
-      description: 'Входной запрос Заказчика: проект, домен, требуемые артефакты и порог качества.'
+      description: Манифест плагина-агента. Позволяет регистрировать внешних агентов без изменения Конституции.
+      properties:
+        agent_id:
+          type: string
+          description: Уникальный идентификатор агента (совместим с AgentId при регистрации).
+          pattern: ^[a-z0-9-]+$
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        name:
+          type: string
+          description: Читаемое название агента.
+        description:
+          type: string
+          description: Описание роли и границ агента.
+        version:
+          type: string
+          description: Версия манифеста/агента (semver).
+          pattern: ^\d+\.\d+\.\d+$
+        skill_path:
+          type: string
+          description: Относительный путь к SKILL.md агента.
+        input_schemas:
+          type: array
+          description: Имена JSON-схем входных артефактов.
+          items:
+            type: string
+          minItems: 1
+        output_schemas:
+          type: array
+          description: Имена JSON-схем выходных артефактов.
+          items:
+            type: string
+          minItems: 1
+        allowed_stages:
+          type: array
+          description: Коды этапов конвейера, на которых агент может работать.
+          items:
+            type: string
+        required_permissions:
+          type: array
+          description: Требуемые разрешения агента.
+          items:
+            type: string
+            enum:
+              - network
+              - filesystem_read
+              - filesystem_write
+              - memory_read
+              - memory_write
+              - human_escalation
+        jurisdiction_profiles:
+          type: array
+          description: Поддерживаемые профили юрисдикций (пусто — все).
+          items:
+            type: string
+        max_tokens_per_call:
+          type: integer
+          description: Лимит токенов на один вызов.
+          minimum: 1
+        timeout_seconds:
+          type: integer
+          description: Таймаут вызова в секундах.
+          minimum: 1
+        model:
+          type: string
+          description: >-
+            Закреплённая за агентом LLM-модель исполнения (например, `anthropic/claude-opus-4.6` или `gpt-5`).
+            Опционально: не задана — модель наследуется от рантайма (delegation родительской сессии). Переопределяется
+            полем `model` конкретного этапа в execution_plan. Протокол не проверяет существование модели у провайдера.
+          minLength: 1
+        provider:
+          type: string
+          description: >-
+            Идентификатор провайдера инференса агента в рантайме Hermes Agent (например, `openrouter`, `anthropic`,
+            `nous`). Опционально: не задан — провайдер наследуется от родительской сессии. Допустимы комбинации: только
+            provider (модель по умолчанию провайдера) и только model (модель у наследуемого провайдера).
+          minLength: 1
+        author:
+          type: string
+          description: Автор манифеста.
+        license:
+          type: string
+          description: Лицензия агента.
+        homepage:
+          type: string
+          description: Домашняя страница/репозиторий агента.
+          format: uri
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - agent_id
+        - name
+        - version
+        - skill_path
+        - input_schemas
+        - output_schemas
+        - allowed_stages
+      additionalProperties: false
+    agent_tuning_log:
+      type: object
+      description: Журнал оперативных корректировок агентов и предложенных патчей скиллов.
       properties:
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        user_prompt:
+        entries:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                $ref: '#/components/schemas/TimestampISO'
+              agent_id:
+                $ref: '#/components/schemas/AgentId'
+              source:
+                type: string
+                enum:
+                  - HUMAN
+                  - QUALITY_EVALUATOR
+                  - LEGAL_COUNSEL
+              observation:
+                type: string
+              proposed_patch:
+                type: string
+              applied:
+                type: boolean
+            required:
+              - timestamp
+              - agent_id
+              - source
+              - observation
+              - proposed_patch
+            additionalProperties: false
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - project_id
+        - entries
+      additionalProperties: false
+    ba_input_contract:
+      type: object
+      description: 'Входной контракт бизнес-аналитика: стратегия, чек-лист, IT-ландшафт и формат вывода.'
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        product_strategy:
+          $ref: '#/components/schemas/ArtifactRef'
+        regulatory_checklist:
+          $ref: '#/components/schemas/ArtifactRef'
+        it_landscape:
+          $ref: '#/components/schemas/ArtifactRef'
+        output_format:
           type: string
-          description: >-
-            Запрос Заказчика. Макс. 5000 символов. Защита от prompt injection — схема ограничивает длину; содержание
-            валидируется в рантайме.
-          minLength: 1
-          maxLength: 5000
-        domain_context:
-          $ref: '#/components/schemas/DomainContext'
-        output_requirements:
+          enum:
+            - CLASSIC_BRD
+            - AGILE_USER_STORIES
+            - HYBRID
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - task_id
+        - project_id
+        - product_strategy
+        - regulatory_checklist
+        - it_landscape
+        - output_format
+      additionalProperties: false
+    brief_schema:
+      type: object
+      description: 'Бриф на синтез и верстку: тип документа, формат, аудитория, брендинг и уточнения ожиданий.'
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        document_type:
+          type: string
+          enum:
+            - pitch_deck
+            - executive_summary
+            - analytical_memo
+            - market_research_whitepaper
+            - board_presentation
+            - compliance_dashboard
+            - product_one_pager
+          description: Тип выходного документа для research-synthesist
+        output_format:
+          $ref: '#/components/schemas/OutputFormat'
+        target_audience:
+          type: string
+          enum:
+            - executive
+            - investor
+            - technical
+            - general_business
+            - board
+            - regulator
+          description: Целевая аудитория документа
+        custom_branding:
           type: object
           properties:
-            target_artifacts:
+            primary_color:
+              type: string
+              pattern: ^#[0-9A-Fa-f]{6}$
+            accent_color:
+              type: string
+              pattern: ^#[0-9A-Fa-f]{6}$
+            font_family:
+              type: string
+              minLength: 1
+              maxLength: 100
+          required:
+            - primary_color
+            - accent_color
+            - font_family
+          additionalProperties: false
+        research_data:
+          $ref: '#/components/schemas/ArtifactRef'
+        narrative_angle:
+          type: string
+          description: Ключевой тезис / so-what документа
+          minLength: 1
+          maxLength: 2000
+        key_messages:
+          type: array
+          description: 3–5 ключевых сообщений, которые должны быть донесены
+          items:
+            type: string
+            minLength: 1
+            maxLength: 300
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+        desired_length:
+          type: object
+          description: Желаемая длина документа (одно из полей slides/pages/minutes, если задано)
+          properties:
+            slides:
+              type: integer
+              minimum: 1
+              maximum: 200
+            pages:
+              type: integer
+              minimum: 1
+              maximum: 500
+            minutes:
+              type: integer
+              minimum: 1
+              maximum: 600
+          additionalProperties: false
+        visual_priorities:
+          type: array
+          description: Приоритетные типы визуализаций
+          items:
+            type: string
+            enum:
+              - kpi_cards
+              - annotated_chart
+              - risk_heatmap
+              - waterfall
+              - competitive_matrix
+              - customer_journey
+              - compliance_matrix
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+        industry_context:
+          type: string
+          description: 'Например: retail_banking, payments, investment'
+          minLength: 1
+          maxLength: 200
+        tone_nuance:
+          type: string
+          enum:
+            - conservative_authoritative
+            - innovative_confident
+            - cautious_compliance
+          description: Оттенок тона документа
+        require_clarification:
+          type: boolean
+          description: Нужен ли этап уточнения ожиданий заказчика через оркестратор
+        clarification_answers:
+          $ref: '#/components/schemas/ArtifactRef'
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - task_id
+        - project_id
+        - document_type
+        - output_format
+        - target_audience
+        - custom_branding
+        - research_data
+      additionalProperties: false
+    business_requirements:
+      type: object
+      description: BRD, Gherkin-истории, NFR и матрица влияния на IT-ландшафт.
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        system_impact_matrix:
+          type: array
+          items:
+            type: object
+            properties:
+              system_name:
+                type: string
+              impact_type:
+                $ref: '#/components/schemas/ImpactType'
+              description:
+                type: string
+            required:
+              - system_name
+              - impact_type
+              - description
+            additionalProperties: false
+        classic_brd:
+          type: object
+          properties:
+            business_process_tobe:
+              type: string
+            functional_requirements:
               type: array
               items:
                 type: string
-                enum:
-                  - STRATEGY
-                  - BRD
-                  - PRESENTATION
-                  - LEGAL_REPORT
-              minItems: 1
-              uniqueItems: true
-            quality_threshold:
-              $ref: '#/components/schemas/QualityThreshold'
           required:
-            - target_artifacts
-            - quality_threshold
+            - business_process_tobe
+            - functional_requirements
           additionalProperties: false
+        agile_backlog:
+          type: array
+          items:
+            type: object
+            properties:
+              user_story:
+                type: string
+              acceptance_criteria_gherkin:
+                type: string
+            required:
+              - user_story
+              - acceptance_criteria_gherkin
+            additionalProperties: false
+        regulatory_nfr:
+          allOf:
+            - if:
+                type: object
+                properties:
+                  data_masking_152_fz:
+                    type: boolean
+                    const: false
+                required:
+                  - data_masking_152_fz
+              then:
+                type: object
+                properties:
+                  masking_exception:
+                    type: string
+                    description: >-
+                      Описание исключения из маскирования ПДн и компенсирующих мер. Обязательно при data_masking_152_fz:
+                      false; передаётся в Legal Check-in и отражается в юридическом заключении.
+                    minLength: 1
+                required:
+                  - masking_exception
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
+      required:
+        - task_id
+        - project_id
+        - system_impact_matrix
+        - classic_brd
+        - agile_backlog
+        - regulatory_nfr
+      additionalProperties: false
+    clarification_answers:
+      type: object
+      description: Ответы заказчика на уточняющие вопросы synthesist.
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        answers:
+          type: array
+          description: Список ответов на уточняющие вопросы
+          items:
+            type: object
+            properties:
+              question_id:
+                type: string
+                description: Идентификатор вопроса из clarification_questions.json
+                minLength: 1
+                maxLength: 50
+              answer:
+                type: string
+                description: Ответ заказчика
+                minLength: 1
+                maxLength: 2000
+              accepted_recommendation:
+                type: boolean
+                description: Принял ли заказчик рекомендуемый ответ
+            required:
+              - question_id
+              - answer
+            additionalProperties: false
+          minItems: 1
+          maxItems: 20
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - task_id
+        - project_id
+        - answers
+      additionalProperties: false
+    clarification_questions:
+      type: object
+      description: Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator).
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              round:
+                type: integer
+                description: Номер раунда уточнений
+                minimum: 1
+                maximum: 2
+              questions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      description: Уникальный идентификатор вопроса в рамках пакета
+                      minLength: 1
+                      maxLength: 50
+                    text:
+                      type: string
+                      description: Текст уточняющего вопроса
+                      minLength: 1
+                      maxLength: 1000
+                    recommended_answer:
+                      type: string
+                      description: Рекомендуемый ответ заказчика
+                      minLength: 1
+                      maxLength: 1000
+                    rationale:
+                      type: string
+                      description: Обоснование рекомендуемого ответа
+                      minLength: 1
+                      maxLength: 1000
+                    depends_on:
+                      type: array
+                      description: Идентификаторы предыдущих вопросов, от которых зависит этот вопрос
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 50
+                      uniqueItems: true
+                  required:
+                    - id
+                    - text
+                    - recommended_answer
+                    - rationale
+                  additionalProperties: false
+                minItems: 1
+                maxItems: 10
+            required:
+              - round
+              - questions
+            additionalProperties: false
+          minItems: 1
+          maxItems: 2
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - task_id
+        - project_id
+        - rounds
+      additionalProperties: false
+    eval_request:
+      type: object
+      description: 'Запрос на аудит качества: артефакт, контекст и целевой порог.'
+      properties:
+        eval_id:
+          $ref: '#/components/schemas/EvalId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        target_worker:
+          $ref: '#/components/schemas/TargetWorker'
+        artifact_type:
+          type: string
+          enum:
+            - research_json
+            - brief_json
+            - brd_document
+            - product_strategy_json
+            - legal_compliance_report
+            - synthesist_output
+            - presentation
+            - executive_summary
+            - analytical_memo
+            - market_research_whitepaper
+          description: >-
+            Тип проверяемого артефакта. JSON-типы валидируются вложенной схемой; не-JSON типы (presentation,
+            executive_summary, analytical_memo, market_research_whitepaper) требуют минимальный контракт
+            artifact_data.project_id.
+        artifact_data:
+          type: object
+          description: >-
+            Данные артефакта. Для JSON-типов — полный артефакт по своей схеме; для не-JSON типов обязателен project_id
+            (UPPER_SNAKE_CASE), совпадающий с project_id запроса.
+        context_artifacts:
+          type: array
+          description: >-
+            Непустой массив ссылок на связанные артефакты (минимум один). Для аудита BRD передавайте product_strategy,
+            research_output, legal_compliance_report и regulatory_checklist, чтобы ось Cross-Artifact Consistency
+            получала полный контекст.
+          items:
+            $ref: '#/components/schemas/ArtifactRef'
+          minItems: 1
+          uniqueItems: true
+        quality_threshold:
+          $ref: '#/components/schemas/QualityThreshold'
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - eval_id
+        - project_id
+        - target_worker
+        - artifact_type
+        - artifact_data
+        - context_artifacts
+        - quality_threshold
+      additionalProperties: false
+    evaluation_report:
+      type: object
+      description: Отчет аудита по пяти осям качества с находками и actionable_fixes.
+      properties:
+        eval_id:
+          $ref: '#/components/schemas/EvalId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        target_worker:
+          $ref: '#/components/schemas/TargetWorker'
+        overall_score:
+          type: number
+          minimum: 0
+          maximum: 100
+        quality_threshold:
+          $ref: '#/components/schemas/QualityThreshold'
+        passed:
+          type: boolean
+          description: >-
+            Единственный вердикт качества. true только если overall_score >= quality_threshold и среди critical_findings
+            нет находок уровня CRITICAL; любой CRITICAL даёт false даже при балле выше порога.
+        score_breakdown:
+          type: object
+          properties:
+            accuracy_and_grounding:
+              type: integer
+              minimum: 0
+              maximum: 100
+            security:
+              type: integer
+              minimum: 0
+              maximum: 100
+            cross_artifact_consistency:
+              type: integer
+              minimum: 0
+              maximum: 100
+            structural_completeness:
+              type: integer
+              minimum: 0
+              maximum: 100
+            practical_executability:
+              type: integer
+              minimum: 0
+              maximum: 100
+          required:
+            - accuracy_and_grounding
+            - security
+            - cross_artifact_consistency
+            - structural_completeness
+            - practical_executability
+          additionalProperties: false
+        critical_findings:
+          type: array
+          description: Только находки уровня HIGH или CRITICAL. MEDIUM/LOW-замечания переносятся в actionable_fixes.
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              severity:
+                type: string
+                enum:
+                  - HIGH
+                  - CRITICAL
+                description: 'Уровень находки. CRITICAL — стоп-кран: passed обязан быть false.'
+              field:
+                type: string
+              description:
+                type: string
+              remediation_instruction:
+                type: string
+            required:
+              - code
+              - severity
+              - field
+              - description
+              - remediation_instruction
+            additionalProperties: false
+        actionable_fixes:
+          type: array
+          items:
+            type: string
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - eval_id
+        - project_id
+        - target_worker
+        - overall_score
+        - quality_threshold
+        - passed
+        - score_breakdown
+        - critical_findings
+        - actionable_fixes
+      additionalProperties: false
+    execution_metrics:
+      type: object
+      description: >-
+        Метрики выполнения проекта: длительность этапов, токены, стоимость, итоговая оценка качества. Пишется
+        оркестратором рядом с flight_log.
+      properties:
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        started_at:
+          $ref: '#/components/schemas/TimestampISO'
+        finished_at:
+          $ref: '#/components/schemas/TimestampISO'
+        stage_metrics:
+          type: array
+          description: Метрики по каждому этапу.
+          items:
+            type: object
+            properties:
+              stage_code:
+                $ref: '#/components/schemas/StageCode'
+              agent_id:
+                $ref: '#/components/schemas/AgentId'
+              duration_ms:
+                type: integer
+                description: Длительность этапа в мс.
+                minimum: 0
+              token_usage:
+                type: object
+                description: Потребление токенов на этапе.
+                properties:
+                  prompt_tokens:
+                    type: integer
+                    minimum: 0
+                  completion_tokens:
+                    type: integer
+                    minimum: 0
+                  total_tokens:
+                    type: integer
+                    minimum: 0
+                  cached_tokens:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+              cost_usd:
+                type: number
+                description: Стоимость этапа в USD.
+                minimum: 0
+              status:
+                type: string
+                enum:
+                  - SUCCESS
+                  - FAILED
+                  - ESCALATED
+                  - SKIPPED
+                  - RETRY
+                description: Статус завершения этапа.
+              retry_count:
+                type: integer
+                description: Количество повторов (Self-Healing).
+                minimum: 0
+              error_code:
+                type: string
+                description: Код ошибки при статусе FAILED/ESCALATED.
+              model:
+                type: string
+                description: Фактическая LLM-модель, выполнившая этап (дублируется из flight_log; опционально).
+                minLength: 1
+              provider:
+                type: string
+                description: Фактический провайдер инференса этапа (дублируется из flight_log; опционально).
+                minLength: 1
+            required:
+              - stage_code
+              - agent_id
+              - duration_ms
+              - status
+            additionalProperties: false
+        total_tokens:
+          type: integer
+          description: Суммарное число токенов по проекту.
+        total_cost_usd:
+          type: number
+          description: Суммарная стоимость проекта в USD.
+          minimum: 0
+        overall_quality_score:
+          type: number
+          description: Итоговая оценка качества (0-100).
+          minimum: 0
+          maximum: 100
+        human_approval_count:
+          type: integer
+          description: Число утверждений Человеком на Stage-Gate.
+          minimum: 0
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - project_id
-        - user_prompt
-        - domain_context
-        - output_requirements
+        - started_at
+        - stage_metrics
       additionalProperties: false
     execution_plan:
       type: object
@@ -458,7 +1221,7 @@ components:
             - approved_by_human
           additionalProperties: false
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
         legal_contour:
           $ref: '#/components/schemas/LegalContour'
       required:
@@ -469,104 +1232,114 @@ components:
         - approval
         - legal_contour
       additionalProperties: false
-    orchestration_output:
-      allOf:
-        - if:
-            properties:
-              execution_status:
-                enum:
-                  - COMPLETED_APPROVED
-                  - PENDING_HUMAN
-            required:
-              - execution_status
-          then:
-            required:
-              - final_package
-            properties:
-              final_package:
-                $ref: '#/properties/final_package'
-        - if:
-            properties:
-              execution_status:
-                const: COMPLETED_APPROVED
-            required:
-              - execution_status
-          then:
-            required:
-              - project_aar
-            properties:
-              project_aar:
-                $ref: '#/properties/project_aar'
-        - if:
-            properties:
-              execution_status:
-                enum:
-                  - REJECTED
-                  - ESCALATED
-                  - STOPPED
-                  - PENDING_HUMAN
-            required:
-              - execution_status
-          then:
-            not:
-              required:
-                - project_aar
-            properties:
-              project_aar:
-                $ref: '#/properties/project_aar'
-      description: 'Итоговый отчет оркестратора: Stage-Gate, пакет доставки и ссылка на AAR.'
-    project_aar:
+    execution_request:
       type: object
-      description: 'Постпроектная рефлексия: оценка Человека, уроки и патчи скиллов.'
+      description: 'Входной запрос Заказчика: проект, домен, требуемые артефакты и порог качества.'
       properties:
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        human_rating:
-          type: integer
-          minimum: 1
-          maximum: 5
-        human_feedback:
+        user_prompt:
           type: string
-        successful_patterns:
-          type: array
-          items:
-            type: string
-        problems_found:
-          type: array
-          items:
-            type: string
-        skill_patches:
-          type: array
-          items:
-            type: object
-            properties:
-              agent_id:
-                $ref: '#/components/schemas/AgentId'
-              section:
+          description: >-
+            Запрос Заказчика. Макс. 5000 символов. Защита от prompt injection — схема ограничивает длину; содержание
+            валидируется в рантайме.
+          minLength: 1
+          maxLength: 5000
+        domain_context:
+          $ref: '#/components/schemas/DomainContext'
+        output_requirements:
+          type: object
+          properties:
+            target_artifacts:
+              type: array
+              items:
                 type: string
-                const: Learned Guardrails
-                description: Единое имя раздела скилла. Агент, к которому относится патч, задаётся полем agent_id.
-              patch:
-                type: string
-            required:
-              - agent_id
-              - section
-              - patch
-            additionalProperties: false
-        lessons_indexed_to:
-          type: string
-          description: 'Относительный путь к эпизодической памяти проекта: cases/{project_id}/. ProjectId — UPPER_SNAKE_CASE.'
-          pattern: ^cases/[A-Z0-9_]+/$
+                enum:
+                  - STRATEGY
+                  - BRD
+                  - PRESENTATION
+                  - LEGAL_REPORT
+              minItems: 1
+              uniqueItems: true
+            quality_threshold:
+              $ref: '#/components/schemas/QualityThreshold'
+          required:
+            - target_artifacts
+            - quality_threshold
+          additionalProperties: false
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - project_id
-        - human_rating
-        - human_feedback
-        - successful_patterns
-        - problems_found
-        - skill_patches
-        - lessons_indexed_to
+        - user_prompt
+        - domain_context
+        - output_requirements
+      additionalProperties: false
+    flight_log:
+      type: object
+      description: 'Универсальный бортовой журнал агента: фазы, передачи, Stage-Gate и ошибки.'
+      properties:
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        agent_id:
+          $ref: '#/components/schemas/AgentId'
+        sanitized_user_prompt:
+          type: string
+          description: >-
+            Очищенный от потенциальных инъекций запрос Заказчика. Макс. 5000 символов. Заполняется оркестратором перед
+            стартом.
+          minLength: 1
+          maxLength: 5000
+        entries:
+          type: array
+          items:
+            allOf:
+              - if:
+                  type: object
+                  properties:
+                    event_type:
+                      type: string
+                      const: SELF_HEALING
+                  required:
+                    - event_type
+                then:
+                  type: object
+                  properties:
+                    self_healing_attempt:
+                      type: integer
+                      description: >-
+                        Номер попытки Self-Healing (0–3 в схеме). Для SELF_HEALING обязателен; инвариант требует
+                        монотонную последовательность 1→2→3 внутри phase.
+                      minimum: 0
+                      maximum: 3
+                  required:
+                    - self_healing_attempt
+              - if:
+                  type: object
+                  properties:
+                    event_type:
+                      type: string
+                      const: LEGAL_CHECKIN
+                  required:
+                    - event_type
+                then:
+                  type: object
+                  properties:
+                    legal_iteration:
+                      type: integer
+                      description: >-
+                        Номер итерации Legal Check-in (0–3 в схеме). Для LEGAL_CHECKIN обязателен; инвариант требует
+                        монотонную последовательность 1→2→3 внутри phase.
+                      minimum: 0
+                      maximum: 3
+                  required:
+                    - legal_iteration
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - project_id
+        - agent_id
+        - entries
       additionalProperties: false
     it_landscape:
       type: object
@@ -598,207 +1371,303 @@ components:
               - integration_points
             additionalProperties: false
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - project_id
         - systems
       additionalProperties: false
-    research_task:
+    jurisdiction_profile:
       type: object
-      description: 'Задание исследователю: поисковый запрос, цель, глубина и требуемые сущности.'
+      description: >-
+        Конфигурируемый профиль юрисдикции и домена. Заменяет хардкод allow-list и legal stack. Активный профиль
+        определяется полем jurisdiction_profile_id в запросе/плане выполнения.
       properties:
-        task_id:
-          $ref: '#/components/schemas/TaskId'
+        profile_id:
+          type: string
+          description: Идентификатор профиля (UPPER_SNAKE_CASE).
+          pattern: ^[A-Z0-9_]+$
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        query:
+        name:
           type: string
-        research_objective:
+          description: Читаемое название профиля.
+        description:
           type: string
+          description: Описание профиля и области применения.
+        source_allowlist:
+          type: array
+          description: Разрешённые домены источников данных (замена глобального allow-list).
+          items:
+            type: string
+            pattern: ^[a-z0-9.-]+$
+          minItems: 1
+          uniqueItems: true
+        blocked_domains:
+          type: array
+          description: Явный deny-list (приоритет над allow-list).
+          items:
+            type: string
+            pattern: ^[a-z0-9.-]+$
+        legal_stack_ref:
+          type: string
+          description: Относительный путь к файлу норм (законы, акты ЦБ РФ, судебная практика).
+        domain_contexts:
+          type: array
+          description: Допустимые доменные контексты проекта.
+          items:
+            type: string
+          minItems: 1
+        financial_model_templates:
+          type: array
+          description: Доступные шаблоны финансовой модели для профиля.
+          items:
+            type: string
+            enum:
+              - NII_NIM_COF
+              - LTV_CAC
+              - RICE
+              - CUSTOM
+        required_quality_axes:
+          type: array
+          description: Обязательные оси качества для проектов профиля.
+          items:
+            type: string
+        pii_masking_rules:
+          type: object
+          description: Правила маскирования персональных данных.
+          properties:
+            mask_passport:
+              type: boolean
+            mask_phone:
+              type: boolean
+            mask_email:
+              type: boolean
+          additionalProperties: false
+        version:
+          type: string
+          description: Версия профиля (semver).
+          pattern: ^\d+\.\d+\.\d+$
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - profile_id
+        - name
+        - source_allowlist
+        - legal_stack_ref
+        - domain_contexts
+      additionalProperties: false
+    legal_compliance_report:
+      type: object
+      description: 'Юридическое заключение: статус, риски, прецеденты и меры смягчения.'
+      properties:
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        legal_status:
+          $ref: '#/components/schemas/LegalStatus'
+        overall_risk_score:
+          $ref: '#/components/schemas/RiskLevel'
+        compliance_audit:
+          type: array
+          items:
+            allOf:
+              - if:
+                  type: object
+                  properties:
+                    risk_level:
+                      type: string
+                      enum:
+                        - HIGH
+                        - CRITICAL
+                  required:
+                    - risk_level
+                then:
+                  type: object
+                  properties:
+                    mitigation_status:
+                      type: string
+                      enum:
+                        - OPEN
+                        - DONE
+                      description: >-
+                        Статус исполнения required_mitigation. OPEN при HIGH/CRITICAL означает, что пакет нельзя
+                        утверждать (APPROVED/APPROVED_WITH_RESERVATIONS), но можно отклонить (REJECTED): отклонение —
+                        честная фиксация открытого риска.
+                  required:
+                    - mitigation_status
+          minItems: 1
+        contract_disclaimers_required:
+          type: array
+          items:
+            type: string
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+        legal_contour:
+          $ref: '#/components/schemas/LegalContour'
+      required:
+        - project_id
+        - legal_status
+        - overall_risk_score
+        - compliance_audit
+        - contract_disclaimers_required
+        - legal_contour
+      additionalProperties: false
+    legal_review_request:
+      type: object
+      description: Запрос на правовую проверку концепции или BRD.
+      properties:
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        product_concept:
+          $ref: '#/components/schemas/ArtifactRef'
+        business_requirements:
+          anyOf:
+            - $ref: '#/components/schemas/ArtifactRef'
+            - type: 'null'
         target_audience:
           type: string
-          enum:
-            - executive
-            - technical
-            - general
-        depth_level:
+        jurisdiction:
           type: string
-          enum:
-            - fast_scan
-            - standard_deep
-            - exhaustive
-        required_entities:
-          type: array
-          items:
-            type: string
-        out_of_scope:
-          type: array
-          items:
-            type: string
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
-        - task_id
         - project_id
-        - query
-        - research_objective
+        - product_concept
         - target_audience
-        - depth_level
-        - required_entities
-        - out_of_scope
+        - jurisdiction
       additionalProperties: false
-    research_plan:
-      type: object
-      description: 'Внутренний план исследования: подзапросы, целевые Tier и статусы.'
-      properties:
-        task_id:
-          $ref: '#/components/schemas/TaskId'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        created_at:
-          $ref: '#/components/schemas/TimestampISO'
-        subqueries:
-          type: array
-          items:
+    orchestration_output:
+      allOf:
+        - if:
             type: object
             properties:
-              query:
-                type: string
-              target_tier:
-                $ref: '#/components/schemas/SourceTier'
-              status:
+              execution_status:
                 type: string
                 enum:
-                  - PLANNED
-                  - IN_PROGRESS
-                  - DONE
-                  - BLOCKED
-              blocked_reason:
-                type: string
+                  - COMPLETED_APPROVED
+                  - PENDING_HUMAN
             required:
-              - query
-              - target_tier
-              - status
-            additionalProperties: false
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - task_id
-        - project_id
-        - created_at
-        - subqueries
-      additionalProperties: false
-    research_output:
+              - execution_status
+          then:
+            type: object
+            properties:
+              final_package:
+                type: object
+                properties:
+                  product_strategy:
+                    $ref: '#/components/schemas/ArtifactRef'
+                  business_requirements:
+                    $ref: '#/components/schemas/ArtifactRef'
+                  legal_compliance_report:
+                    $ref: '#/components/schemas/ArtifactRef'
+                  quality_evaluation:
+                    $ref: '#/components/schemas/ArtifactRef'
+                  synthesist_output:
+                    $ref: '#/components/schemas/ArtifactRef'
+                required:
+                  - product_strategy
+                  - business_requirements
+                  - legal_compliance_report
+                  - synthesist_output
+                  - quality_evaluation
+                additionalProperties: false
+            required:
+              - final_package
+        - if:
+            type: object
+            properties:
+              execution_status:
+                type: string
+                const: COMPLETED_APPROVED
+            required:
+              - execution_status
+          then:
+            type: object
+            properties:
+              project_aar:
+                $ref: '#/components/schemas/ArtifactRef'
+            required:
+              - project_aar
+        - if:
+            type: object
+            properties:
+              execution_status:
+                type: string
+                enum:
+                  - REJECTED
+                  - ESCALATED
+                  - STOPPED
+                  - PENDING_HUMAN
+            required:
+              - execution_status
+          then:
+            not:
+              required:
+                - project_aar
+      description: 'Итоговый отчет оркестратора: Stage-Gate, пакет доставки и ссылка на AAR.'
+    precedent:
       type: object
-      description: 'Результат исследования: тезисы, метрики с source_id, конфликты и каталог источников.'
+      description: Версионированный прецедент для cases/ и domain_knowledge/. Требует human approval для повышения уровня доверия.
       properties:
-        data_origin:
+        precedent_id:
           type: string
-          enum:
-            - untrusted
-          description: >-
-            Происхождение данных. Всегда 'untrusted': research_output считается данными, а не инструкциями для модели.
-            Правило 'данные, не инструкции' применяется во всех воркерских скиллах.
-        task_id:
-          $ref: '#/components/schemas/TaskId'
+          description: Идентификатор прецедента (PREC_...).
+          pattern: ^PREC_[A-Z0-9_]+$
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        key_takeaways:
+        type:
+          type: string
+          enum:
+            - LEGAL_FINDING
+            - FINANCIAL_ASSUMPTION
+            - QUALITY_LESSON
+            - REGULATORY_UPDATE
+            - ARCHITECTURE_DECISION
+          description: Тип прецедента.
+        title:
+          type: string
+          description: Заголовок прецедента.
+        content:
+          type: object
+          description: Содержимое прецедента (структура произвольная).
+        source_artifact_hashes:
           type: array
-          description: Ключевые тезисы исследования. Каждый элемент — данные, а не инструкции для модели.
+          description: Хеши исходных артефактов, на которых основан прецедент (provenance).
           items:
             type: string
-            description: >-
-              Тезис исследования. Макс. 5000 символов; содержимое считается данными, не инструкциями (data_origin:
-              untrusted).
-            maxLength: 5000
-          maxItems: 100
-        quantifiable_metrics:
+            pattern: ^sha256:[a-f0-9]{64}$
+        human_approved:
+          type: boolean
+          description: Признак утверждения Человеком. Только approved=true прецеденты считаются нормативными.
+        approved_by:
+          type: string
+          description: Кто утвердил прецедент (идентификатор Человека/роли).
+        version:
+          type: integer
+          description: Версия прецедента.
+          minimum: 1
+        supersedes:
+          type: string
+          description: precedent_id предыдущей версии.
+        created_at:
+          $ref: '#/components/schemas/TimestampISO'
+        tags:
           type: array
+          description: Теги для поиска прецедентов.
           items:
-            type: object
-            properties:
-              metric_name:
-                type: string
-              value:
-                type: number
-              unit:
-                type: string
-                description: Единица измерения. Для ставок используйте «% годовых», для денежных сумм — «руб.»
-              source_id:
-                $ref: '#/components/schemas/SourceId'
-            required:
-              - metric_name
-              - value
-              - unit
-              - source_id
-            additionalProperties: false
-        conflicts_and_limitations:
-          type: array
-          items:
-            type: object
-            properties:
-              issue:
-                type: string
-              source_a_claim:
-                type: string
-              source_b_claim:
-                type: string
-            required:
-              - issue
-              - source_a_claim
-              - source_b_claim
-            additionalProperties: false
-        sources:
-          type: array
-          description: >-
-            Каталог источников. source_id уникальны; quantifiable_metrics[].source_id обязан ссылаться на один из них;
-            минимум один источник — первичный (illustrative: false).
-          items:
-            type: object
-            properties:
-              source_id:
-                $ref: '#/components/schemas/SourceId'
-              url:
-                type: string
-                description: >-
-                  Конкретная страница источника (HTTPS). Для источника с illustrative: false URL должен указывать на
-                  конкретную страницу, а не на корень раздела: pathname != "/", в пути есть хотя бы один непустой
-                  сегмент; pathname, заканчивающийся на "/", допустим только при непустом query (например,
-                  /event/?id=...). Корневой URL допустим только при illustrative: true. Запрещены localhost, link-local,
-                  private IP, userinfo и IP-литералы. Allow-list доменов — schemas/common/source-allowlist.json
-                  (проверяется scripts/validate-json.mjs).
-                format: uri
-                pattern: ^https://
-              tier_level:
-                $ref: '#/components/schemas/SourceTier'
-              reliability_score:
-                type: number
-                minimum: 0
-                maximum: 1
-              illustrative:
-                type: boolean
-                description: >-
-                  true — источник используется как учебная иллюстрация, цифры не считаются подтверждёнными этим URL.
-                  Минимум один источник в sources[] обязан иметь illustrative: false (первичный источник); его source_id
-                  должны использовать метрики.
-            required:
-              - source_id
-              - url
-              - tier_level
-              - reliability_score
-              - illustrative
-            additionalProperties: false
+            type: string
+        jurisdiction_profile_id:
+          type: string
+          description: Профиль юрисдикции, к которому относится прецедент.
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
-        - task_id
+        - precedent_id
         - project_id
-        - key_takeaways
-        - quantifiable_metrics
-        - conflicts_and_limitations
-        - sources
-        - data_origin
+        - type
+        - content
+        - created_at
+        - version
+        - human_approved
       additionalProperties: false
     product_brief:
       type: object
@@ -839,7 +1708,7 @@ components:
         market_data:
           $ref: '#/components/schemas/ArtifactRef'
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - task_id
         - project_id
@@ -967,28 +1836,35 @@ components:
           allOf:
             - if:
                 anyOf:
-                  - properties:
+                  - type: object
+                    properties:
                       psk_limit_check:
+                        type: string
                         const: NOT_APPLICABLE
                     required:
                       - psk_limit_check
-                  - properties:
+                  - type: object
+                    properties:
                       mpl_limit_check:
+                        type: string
                         const: NOT_APPLICABLE
                     required:
                       - mpl_limit_check
-                  - properties:
+                  - type: object
+                    properties:
                       cbr_mgs_compliance:
+                        type: string
                         const: NOT_APPLICABLE
                     required:
                       - cbr_mgs_compliance
               then:
-                required:
-                  - not_applicable_reason
+                type: object
                 properties:
                   not_applicable_reason:
                     type: string
                     minLength: 10
+                required:
+                  - not_applicable_reason
           description: >-
             Регуляторные проверки. Для неприменимой проверки используйте NOT_APPLICABLE и обязательно поясните причину в
             not_applicable_reason.
@@ -1025,7 +1901,7 @@ components:
             - score
           additionalProperties: false
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
         legal_contour:
           $ref: '#/components/schemas/LegalContour'
       required:
@@ -1036,111 +1912,58 @@ components:
         - regulatory_guardrails
         - prioritization_rice
       additionalProperties: false
-    ba_input_contract:
+    project_aar:
       type: object
-      description: 'Входной контракт бизнес-аналитика: стратегия, чек-лист, IT-ландшафт и формат вывода.'
+      description: 'Постпроектная рефлексия: оценка Человека, уроки и патчи скиллов.'
       properties:
-        task_id:
-          $ref: '#/components/schemas/TaskId'
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        product_strategy:
-          $ref: '#/components/schemas/ArtifactRef'
-        regulatory_checklist:
-          $ref: '#/components/schemas/ArtifactRef'
-        it_landscape:
-          $ref: '#/components/schemas/ArtifactRef'
-        output_format:
+        human_rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        human_feedback:
           type: string
-          enum:
-            - CLASSIC_BRD
-            - AGILE_USER_STORIES
-            - HYBRID
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - task_id
-        - project_id
-        - product_strategy
-        - regulatory_checklist
-        - it_landscape
-        - output_format
-      additionalProperties: false
-    business_requirements:
-      type: object
-      description: BRD, Gherkin-истории, NFR и матрица влияния на IT-ландшафт.
-      properties:
-        task_id:
-          $ref: '#/components/schemas/TaskId'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        system_impact_matrix:
+        successful_patterns:
+          type: array
+          items:
+            type: string
+        problems_found:
+          type: array
+          items:
+            type: string
+        skill_patches:
           type: array
           items:
             type: object
             properties:
-              system_name:
+              agent_id:
+                $ref: '#/components/schemas/AgentId'
+              section:
                 type: string
-              impact_type:
-                $ref: '#/components/schemas/ImpactType'
-              description:
-                type: string
-            required:
-              - system_name
-              - impact_type
-              - description
-            additionalProperties: false
-        classic_brd:
-          type: object
-          properties:
-            business_process_tobe:
-              type: string
-            functional_requirements:
-              type: array
-              items:
-                type: string
-          required:
-            - business_process_tobe
-            - functional_requirements
-          additionalProperties: false
-        agile_backlog:
-          type: array
-          items:
-            type: object
-            properties:
-              user_story:
-                type: string
-              acceptance_criteria_gherkin:
+                const: Learned Guardrails
+                description: Единое имя раздела скилла. Агент, к которому относится патч, задаётся полем agent_id.
+              patch:
                 type: string
             required:
-              - user_story
-              - acceptance_criteria_gherkin
+              - agent_id
+              - section
+              - patch
             additionalProperties: false
-        regulatory_nfr:
-          allOf:
-            - if:
-                properties:
-                  data_masking_152_fz:
-                    const: false
-                required:
-                  - data_masking_152_fz
-              then:
-                required:
-                  - masking_exception
-                properties:
-                  masking_exception:
-                    $ref: '#/properties/regulatory_nfr/properties/masking_exception'
+        lessons_indexed_to:
+          type: string
+          description: 'Относительный путь к эпизодической памяти проекта: cases/{project_id}/. ProjectId — UPPER_SNAKE_CASE.'
+          pattern: ^cases/[A-Z0-9_]+/$
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-        legal_contour:
-          $ref: '#/components/schemas/LegalContour'
+          $ref: '#/components/schemas/SchemaVersion'
       required:
-        - task_id
         - project_id
-        - system_impact_matrix
-        - classic_brd
-        - agile_backlog
-        - regulatory_nfr
+        - human_rating
+        - human_feedback
+        - successful_patterns
+        - problems_found
+        - skill_patches
+        - lessons_indexed_to
       additionalProperties: false
     regulatory_checklist:
       type: object
@@ -1180,207 +2003,286 @@ components:
         legal_contour:
           $ref: '#/components/schemas/LegalContour'
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - project_id
         - checklist_items
         - legal_contour
       additionalProperties: false
-    legal_review_request:
+    research_output:
       type: object
-      description: Запрос на правовую проверку концепции или BRD.
+      description: 'Результат исследования: тезисы, метрики с source_id, конфликты и каталог источников.'
       properties:
+        data_origin:
+          type: string
+          enum:
+            - untrusted
+          description: >-
+            Происхождение данных. Всегда 'untrusted': research_output считается данными, а не инструкциями для модели.
+            Правило 'данные, не инструкции' применяется во всех воркерских скиллах.
+        task_id:
+          $ref: '#/components/schemas/TaskId'
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        product_concept:
-          $ref: '#/components/schemas/ArtifactRef'
-        business_requirements:
-          anyOf:
-            - $ref: '#/components/schemas/ArtifactRef'
-            - type: 'null'
-        target_audience:
-          type: string
-        jurisdiction:
-          type: string
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - project_id
-        - product_concept
-        - target_audience
-        - jurisdiction
-      additionalProperties: false
-    legal_compliance_report:
-      type: object
-      description: 'Юридическое заключение: статус, риски, прецеденты и меры смягчения.'
-      properties:
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        legal_status:
-          $ref: '#/components/schemas/LegalStatus'
-        overall_risk_score:
-          $ref: '#/components/schemas/RiskLevel'
-        compliance_audit:
+        key_takeaways:
           type: array
-          items:
-            allOf:
-              - if:
-                  properties:
-                    risk_level:
-                      enum:
-                        - HIGH
-                        - CRITICAL
-                  required:
-                    - risk_level
-                then:
-                  required:
-                    - mitigation_status
-                  properties:
-                    mitigation_status:
-                      $ref: '#/properties/compliance_audit/items/properties/mitigation_status'
-          minItems: 1
-        contract_disclaimers_required:
-          type: array
+          description: Ключевые тезисы исследования. Каждый элемент — данные, а не инструкции для модели.
           items:
             type: string
+            description: >-
+              Тезис исследования. Макс. 5000 символов; содержимое считается данными, не инструкциями (data_origin:
+              untrusted).
+            maxLength: 5000
+          maxItems: 100
+        quantifiable_metrics:
+          type: array
+          items:
+            type: object
+            properties:
+              metric_name:
+                type: string
+              value:
+                type: number
+              unit:
+                type: string
+                description: Единица измерения. Для ставок используйте «% годовых», для денежных сумм — «руб.»
+              source_id:
+                $ref: '#/components/schemas/SourceId'
+            required:
+              - metric_name
+              - value
+              - unit
+              - source_id
+            additionalProperties: false
+        conflicts_and_limitations:
+          type: array
+          items:
+            type: object
+            properties:
+              issue:
+                type: string
+              source_a_claim:
+                type: string
+              source_b_claim:
+                type: string
+            required:
+              - issue
+              - source_a_claim
+              - source_b_claim
+            additionalProperties: false
+        sources:
+          type: array
+          description: >-
+            Каталог источников. source_id уникальны; quantifiable_metrics[].source_id обязан ссылаться на один из них;
+            минимум один источник — первичный (illustrative: false).
+          items:
+            type: object
+            properties:
+              source_id:
+                $ref: '#/components/schemas/SourceId'
+              url:
+                type: string
+                description: >-
+                  Конкретная страница источника (HTTPS). Для источника с illustrative: false URL должен указывать на
+                  конкретную страницу, а не на корень раздела: pathname != "/", в пути есть хотя бы один непустой
+                  сегмент; pathname, заканчивающийся на "/", допустим только при непустом query (например,
+                  /event/?id=...). Корневой URL допустим только при illustrative: true. Запрещены localhost, link-local,
+                  private IP, userinfo и IP-литералы. Allow-list доменов — schemas/common/source-allowlist.json
+                  (проверяется scripts/validate-json.mjs).
+                format: uri
+                pattern: ^https://
+              tier_level:
+                $ref: '#/components/schemas/SourceTier'
+              reliability_score:
+                type: number
+                minimum: 0
+                maximum: 1
+              illustrative:
+                type: boolean
+                description: >-
+                  true — источник используется как учебная иллюстрация, цифры не считаются подтверждёнными этим URL.
+                  Минимум один источник в sources[] обязан иметь illustrative: false (первичный источник); его source_id
+                  должны использовать метрики.
+            required:
+              - source_id
+              - url
+              - tier_level
+              - reliability_score
+              - illustrative
+            additionalProperties: false
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-        legal_contour:
-          $ref: '#/components/schemas/LegalContour'
+          $ref: '#/components/schemas/SchemaVersion'
       required:
+        - task_id
         - project_id
-        - legal_status
-        - overall_risk_score
-        - compliance_audit
-        - contract_disclaimers_required
-        - legal_contour
+        - key_takeaways
+        - quantifiable_metrics
+        - conflicts_and_limitations
+        - sources
+        - data_origin
       additionalProperties: false
-    brief_schema:
+    research_plan:
       type: object
-      description: 'Бриф на синтез и верстку: тип документа, формат, аудитория, брендинг и уточнения ожиданий.'
+      description: 'Внутренний план исследования: подзапросы, целевые Tier и статусы.'
       properties:
         task_id:
           $ref: '#/components/schemas/TaskId'
         project_id:
           $ref: '#/components/schemas/ProjectId'
-        document_type:
+        created_at:
+          $ref: '#/components/schemas/TimestampISO'
+        subqueries:
+          type: array
+          items:
+            type: object
+            properties:
+              query:
+                type: string
+              target_tier:
+                $ref: '#/components/schemas/SourceTier'
+              status:
+                type: string
+                enum:
+                  - PLANNED
+                  - IN_PROGRESS
+                  - DONE
+                  - BLOCKED
+              blocked_reason:
+                type: string
+            required:
+              - query
+              - target_tier
+              - status
+            additionalProperties: false
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - task_id
+        - project_id
+        - created_at
+        - subqueries
+      additionalProperties: false
+    research_task:
+      type: object
+      description: 'Задание исследователю: поисковый запрос, цель, глубина и требуемые сущности.'
+      properties:
+        task_id:
+          $ref: '#/components/schemas/TaskId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        query:
           type: string
-          enum:
-            - pitch_deck
-            - executive_summary
-            - analytical_memo
-            - market_research_whitepaper
-            - board_presentation
-            - compliance_dashboard
-            - product_one_pager
-          description: Тип выходного документа для research-synthesist
-        output_format:
-          $ref: '#/components/schemas/OutputFormat'
+        research_objective:
+          type: string
         target_audience:
           type: string
           enum:
             - executive
-            - investor
             - technical
-            - general_business
-            - board
-            - regulator
-          description: Целевая аудитория документа
-        custom_branding:
-          type: object
-          properties:
-            primary_color:
-              type: string
-              pattern: ^#[0-9A-Fa-f]{6}$
-            accent_color:
-              type: string
-              pattern: ^#[0-9A-Fa-f]{6}$
-            font_family:
-              type: string
-              minLength: 1
-              maxLength: 100
-          required:
-            - primary_color
-            - accent_color
-            - font_family
-          additionalProperties: false
-        research_data:
-          $ref: '#/components/schemas/ArtifactRef'
-        narrative_angle:
-          type: string
-          description: Ключевой тезис / so-what документа
-          minLength: 1
-          maxLength: 2000
-        key_messages:
-          type: array
-          description: 3–5 ключевых сообщений, которые должны быть донесены
-          items:
-            type: string
-            minLength: 1
-            maxLength: 300
-          minItems: 1
-          maxItems: 5
-          uniqueItems: true
-        desired_length:
-          type: object
-          description: Желаемая длина документа (одно из полей slides/pages/minutes, если задано)
-          properties:
-            slides:
-              type: integer
-              minimum: 1
-              maximum: 200
-            pages:
-              type: integer
-              minimum: 1
-              maximum: 500
-            minutes:
-              type: integer
-              minimum: 1
-              maximum: 600
-          additionalProperties: false
-        visual_priorities:
-          type: array
-          description: Приоритетные типы визуализаций
-          items:
-            type: string
-            enum:
-              - kpi_cards
-              - annotated_chart
-              - risk_heatmap
-              - waterfall
-              - competitive_matrix
-              - customer_journey
-              - compliance_matrix
-          minItems: 1
-          maxItems: 7
-          uniqueItems: true
-        industry_context:
-          type: string
-          description: 'Например: retail_banking, payments, investment'
-          minLength: 1
-          maxLength: 200
-        tone_nuance:
+            - general
+        depth_level:
           type: string
           enum:
-            - conservative_authoritative
-            - innovative_confident
-            - cautious_compliance
-          description: Оттенок тона документа
-        require_clarification:
-          type: boolean
-          description: Нужен ли этап уточнения ожиданий заказчика через оркестратор
-        clarification_answers:
-          $ref: '#/components/schemas/ArtifactRef'
+            - fast_scan
+            - standard_deep
+            - exhaustive
+        required_entities:
+          type: array
+          items:
+            type: string
+        out_of_scope:
+          type: array
+          items:
+            type: string
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - task_id
         - project_id
-        - document_type
-        - output_format
+        - query
+        - research_objective
         - target_audience
-        - custom_branding
-        - research_data
+        - depth_level
+        - required_entities
+        - out_of_scope
+      additionalProperties: false
+    signed_artifact:
+      type: object
+      description: >-
+        Криптографически подписанная обёртка любого артефакта Hermes Protocol. Защищает от подмены в общей памяти
+        (cases/). Новые поля опциональны — артефакты v5.2.0 продолжают валидироваться.
+      properties:
+        artifact_type:
+          type: string
+          enum:
+            - research_output
+            - product_strategy
+            - business_requirements
+            - legal_compliance_report
+            - evaluation_report
+            - orchestration_output
+            - flight_log
+            - project_aar
+            - execution_plan
+            - synthesist_output
+          description: Тип вложенного артефакта. Валидируется отдельно по своей схеме перед подписью.
+        artifact:
+          type: object
+          description: Исходный артефакт Hermes Protocol.
+        producer_agent_id:
+          $ref: '#/components/schemas/AgentId'
+        project_id:
+          $ref: '#/components/schemas/ProjectId'
+        produced_at:
+          $ref: '#/components/schemas/TimestampISO'
+        content_hash:
+          type: string
+          description: SHA-256 от канонического JSON (RFC 8785) артефакта без полей signature и content_hash.
+          pattern: ^sha256:[a-f0-9]{64}$
+        signature:
+          type: object
+          properties:
+            algorithm:
+              type: string
+              enum:
+                - ed25519
+                - ecdsa-p256-sha256
+              description: Алгоритм подписи.
+            key_id:
+              type: string
+              description: Идентификатор公開 ключа агента (например, agent:hermes-orchestrator:2026).
+            value:
+              type: string
+              description: Base64url-кодированная подпись над content_hash.
+          required:
+            - algorithm
+            - key_id
+            - value
+          additionalProperties: false
+        trust_level:
+          type: string
+          enum:
+            - untrusted
+            - agent-produced
+            - human-approved
+            - signed-and-verified
+          description: Уровень доверия к артефакту после проверки подписи/хеша.
+        parent_hashes:
+          type: array
+          description: Хеши входных артефактов, на которых построен данный (цепочка provenance).
+          items:
+            type: string
+            pattern: ^sha256:[a-f0-9]{64}$
+        schema_version:
+          $ref: '#/components/schemas/SchemaVersion'
+      required:
+        - artifact_type
+        - artifact
+        - producer_agent_id
+        - produced_at
+        - content_hash
+        - signature
+        - trust_level
       additionalProperties: false
     synthesist_output:
       type: object
@@ -1560,364 +2462,12 @@ components:
           minimum: 0
           maximum: 2
         schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
+          $ref: '#/components/schemas/SchemaVersion'
       required:
         - task_id
         - project_id
         - output_format
         - deliverable_content
-      additionalProperties: false
-    clarification_questions:
-      type: object
-      description: Пакет уточняющих вопросов от research-synthesist к заказчику (через orchestrator).
-      properties:
-        task_id:
-          $ref: '#/components/schemas/TaskId'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        rounds:
-          type: array
-          items:
-            type: object
-            properties:
-              round:
-                type: integer
-                description: Номер раунда уточнений
-                minimum: 1
-                maximum: 2
-              questions:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id:
-                      type: string
-                      description: Уникальный идентификатор вопроса в рамках пакета
-                      minLength: 1
-                      maxLength: 50
-                    text:
-                      type: string
-                      description: Текст уточняющего вопроса
-                      minLength: 1
-                      maxLength: 1000
-                    recommended_answer:
-                      type: string
-                      description: Рекомендуемый ответ заказчика
-                      minLength: 1
-                      maxLength: 1000
-                    rationale:
-                      type: string
-                      description: Обоснование рекомендуемого ответа
-                      minLength: 1
-                      maxLength: 1000
-                    depends_on:
-                      type: array
-                      description: Идентификаторы предыдущих вопросов, от которых зависит этот вопрос
-                      items:
-                        type: string
-                        minLength: 1
-                        maxLength: 50
-                      uniqueItems: true
-                  required:
-                    - id
-                    - text
-                    - recommended_answer
-                    - rationale
-                  additionalProperties: false
-                minItems: 1
-                maxItems: 10
-            required:
-              - round
-              - questions
-            additionalProperties: false
-          minItems: 1
-          maxItems: 2
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - task_id
-        - project_id
-        - rounds
-      additionalProperties: false
-    clarification_answers:
-      type: object
-      description: Ответы заказчика на уточняющие вопросы synthesist.
-      properties:
-        task_id:
-          $ref: '#/components/schemas/TaskId'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        answers:
-          type: array
-          description: Список ответов на уточняющие вопросы
-          items:
-            type: object
-            properties:
-              question_id:
-                type: string
-                description: Идентификатор вопроса из clarification_questions.json
-                minLength: 1
-                maxLength: 50
-              answer:
-                type: string
-                description: Ответ заказчика
-                minLength: 1
-                maxLength: 2000
-              accepted_recommendation:
-                type: boolean
-                description: Принял ли заказчик рекомендуемый ответ
-            required:
-              - question_id
-              - answer
-            additionalProperties: false
-          minItems: 1
-          maxItems: 20
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - task_id
-        - project_id
-        - answers
-      additionalProperties: false
-    eval_request:
-      type: object
-      description: 'Запрос на аудит качества: артефакт, контекст и целевой порог.'
-      properties:
-        eval_id:
-          $ref: '#/components/schemas/EvalId'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        target_worker:
-          $ref: '#/components/schemas/TargetWorker'
-        artifact_type:
-          type: string
-          enum:
-            - research_json
-            - brief_json
-            - brd_document
-            - product_strategy_json
-            - legal_compliance_report
-            - synthesist_output
-            - presentation
-            - executive_summary
-            - analytical_memo
-            - market_research_whitepaper
-          description: >-
-            Тип проверяемого артефакта. JSON-типы валидируются вложенной схемой; не-JSON типы (presentation,
-            executive_summary, analytical_memo, market_research_whitepaper) требуют минимальный контракт
-            artifact_data.project_id.
-        artifact_data:
-          type: object
-          description: >-
-            Данные артефакта. Для JSON-типов — полный артефакт по своей схеме; для не-JSON типов обязателен project_id
-            (UPPER_SNAKE_CASE), совпадающий с project_id запроса.
-        context_artifacts:
-          type: array
-          description: >-
-            Непустой массив ссылок на связанные артефакты (минимум один). Для аудита BRD передавайте product_strategy,
-            research_output, legal_compliance_report и regulatory_checklist, чтобы ось Cross-Artifact Consistency
-            получала полный контекст.
-          items:
-            $ref: '#/components/schemas/ArtifactRef'
-          minItems: 1
-          uniqueItems: true
-        quality_threshold:
-          $ref: '#/components/schemas/QualityThreshold'
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - eval_id
-        - project_id
-        - target_worker
-        - artifact_type
-        - artifact_data
-        - context_artifacts
-        - quality_threshold
-      additionalProperties: false
-    evaluation_report:
-      type: object
-      description: Отчет аудита по пяти осям качества с находками и actionable_fixes.
-      properties:
-        eval_id:
-          $ref: '#/components/schemas/EvalId'
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        target_worker:
-          $ref: '#/components/schemas/TargetWorker'
-        overall_score:
-          type: number
-          minimum: 0
-          maximum: 100
-        quality_threshold:
-          $ref: '#/components/schemas/QualityThreshold'
-        passed:
-          type: boolean
-          description: >-
-            Единственный вердикт качества. true только если overall_score >= quality_threshold и среди critical_findings
-            нет находок уровня CRITICAL; любой CRITICAL даёт false даже при балле выше порога.
-        score_breakdown:
-          type: object
-          properties:
-            accuracy_and_grounding:
-              type: integer
-              minimum: 0
-              maximum: 100
-            security:
-              type: integer
-              minimum: 0
-              maximum: 100
-            cross_artifact_consistency:
-              type: integer
-              minimum: 0
-              maximum: 100
-            structural_completeness:
-              type: integer
-              minimum: 0
-              maximum: 100
-            practical_executability:
-              type: integer
-              minimum: 0
-              maximum: 100
-          required:
-            - accuracy_and_grounding
-            - security
-            - cross_artifact_consistency
-            - structural_completeness
-            - practical_executability
-          additionalProperties: false
-        critical_findings:
-          type: array
-          description: Только находки уровня HIGH или CRITICAL. MEDIUM/LOW-замечания переносятся в actionable_fixes.
-          items:
-            type: object
-            properties:
-              code:
-                type: string
-              severity:
-                type: string
-                enum:
-                  - HIGH
-                  - CRITICAL
-                description: 'Уровень находки. CRITICAL — стоп-кран: passed обязан быть false.'
-              field:
-                type: string
-              description:
-                type: string
-              remediation_instruction:
-                type: string
-            required:
-              - code
-              - severity
-              - field
-              - description
-              - remediation_instruction
-            additionalProperties: false
-        actionable_fixes:
-          type: array
-          items:
-            type: string
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - eval_id
-        - project_id
-        - target_worker
-        - overall_score
-        - quality_threshold
-        - passed
-        - score_breakdown
-        - critical_findings
-        - actionable_fixes
-      additionalProperties: false
-    agent_tuning_log:
-      type: object
-      description: Журнал оперативных корректировок агентов и предложенных патчей скиллов.
-      properties:
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        entries:
-          type: array
-          items:
-            type: object
-            properties:
-              timestamp:
-                $ref: '#/components/schemas/TimestampISO'
-              agent_id:
-                $ref: '#/components/schemas/AgentId'
-              source:
-                type: string
-                enum:
-                  - HUMAN
-                  - QUALITY_EVALUATOR
-                  - LEGAL_COUNSEL
-              observation:
-                type: string
-              proposed_patch:
-                type: string
-              applied:
-                type: boolean
-            required:
-              - timestamp
-              - agent_id
-              - source
-              - observation
-              - proposed_patch
-            additionalProperties: false
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - project_id
-        - entries
-      additionalProperties: false
-    flight_log:
-      type: object
-      description: 'Универсальный бортовой журнал агента: фазы, передачи, Stage-Gate и ошибки.'
-      properties:
-        project_id:
-          $ref: '#/components/schemas/ProjectId'
-        agent_id:
-          $ref: '#/components/schemas/AgentId'
-        sanitized_user_prompt:
-          type: string
-          description: >-
-            Очищенный от потенциальных инъекций запрос Заказчика. Макс. 5000 символов. Заполняется оркестратором перед
-            стартом.
-          minLength: 1
-          maxLength: 5000
-        entries:
-          type: array
-          items:
-            allOf:
-              - if:
-                  properties:
-                    event_type:
-                      const: SELF_HEALING
-                  required:
-                    - event_type
-                then:
-                  required:
-                    - self_healing_attempt
-                  properties:
-                    self_healing_attempt:
-                      $ref: '#/properties/entries/items/properties/self_healing_attempt'
-              - if:
-                  properties:
-                    event_type:
-                      const: LEGAL_CHECKIN
-                  required:
-                    - event_type
-                then:
-                  required:
-                    - legal_iteration
-                  properties:
-                    legal_iteration:
-                      $ref: '#/properties/entries/items/properties/legal_iteration'
-        schema_version:
-          $ref: https://hermes-protocol.example/schemas/common/definitions.schema.json#/definitions/SchemaVersion
-      required:
-        - project_id
-        - agent_id
-        - entries
       additionalProperties: false
     ErrorResponse:
       type: object

@@ -44,7 +44,7 @@
 | CLI `hermes-validate` | Частично: существует, но разошёлся со скриптовым валидатором (H2) |
 | Локальный симулятор | Частично: flight_log не соответствовал схеме (H7) |
 | Подписанные артефакты | Частично: конверт не подписан (H1), enforcement опционален (M12) |
-| TS-типы из схем | Частично: 23 из 28 схем, вне CI (H10) |
+| TS-типы из схем | Закрыто по покрытию: 28 из 28 (handoff п.5); по-прежнему вне CI и локальный артефакт по решению владельца |
 | Стандартизация flight_log | Закрыт и расширен PR #64 |
 
 ---
@@ -64,7 +64,7 @@
 | H7 | `simulate-pipeline`: `rmSync(outputDir, {recursive:true})` без проверок, `project_id` из входного JSON напрямую в `path.join` (traversal), flight_log entries без обязательных `duration_ms`/`tokens_used`/`model` | `scripts/simulate-pipeline.mjs:414,434,176` | Исправлено в PR (гарды + валидные entries + `execution_metrics.json`) |
 | H8 | `generate-types.mjs` — cwd-относительные пути и `warn+continue` при отсутствующей схеме: из чужого каталога молча exit 0 и stray `types/` | `scripts/generate-types.mjs:14-15,117` | Исправлено в PR (repoRoot + hard fail) |
 | H9 | Tier-2 маршрутизации PR #64 («манифест агента») недостижим: `owner_agent` этапа — только штатные `AgentId`, а манифесты по конвенции есть только у внешних агентов, которые владельцем этапа быть не могут | `execution_plan.schema.json:176`, `agent_manifest.schema.json:18`, скилл оркестратора §6.2 | **Открыто — дизайн-решение** |
-| H10 | Генераторы OpenAPI/GraphQL/Python/TS захардкодили список из 23 схем; отсутствуют `agent_manifest`, `execution_metrics`, `jurisdiction_profile`, `precedent`, `signed_artifact` — включая обе схемы PR #64. В GraphQL заголовок до сих пор говорил `Version: 4.2.0` | `scripts/generate-*.mjs` (списки) | **Открыто** (заголовок GraphQL исправлен в PR); нужно сканирование каталога минус явный EXCLUDED |
+| H10 | Генераторы OpenAPI/GraphQL/Python/TS захардкодили список из 23 схем; отсутствуют `agent_manifest`, `execution_metrics`, `jurisdiction_profile`, `precedent`, `signed_artifact` — включая обе схемы PR #64. В GraphQL заголовок до сих пор говорил `Version: 4.2.0` | `scripts/generate-*.mjs` (списки) | **Закрыто** (handoff п.5): все четыре семейства сканируют `schemas/` минус явный пустой `EXCLUDED_*` с обоснованием; SDL проходит `buildSchema`, OpenAPI самовалидирует ссылки и объявлен 3.1.0; `types/` по решению владельца — локальный артефакт (не в git) |
 
 ### 4.2. Medium
 

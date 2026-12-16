@@ -3,7 +3,7 @@
  * Generate GraphQL SDL (Schema Definition Language) from Hermes Protocol JSON schemas.
  *
  * Creates a complete GraphQL schema with:
- * - All 21 contract schemas as GraphQL types
+ * - All contract schemas (scan of schemas/ minus EXCLUDED_GRAPHQL_SCHEMAS) as GraphQL types
  * - Common definitions as shared GraphQL types
  * - Query operations for reading artifacts
  * - Mutation operations for submitting work and approvals
@@ -16,6 +16,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+
+import { buildSchema, graphqlSync, getIntrospectionQuery } from 'graphql';
 
 import { repoRoot } from './lib/repo-root.mjs';
 
@@ -44,12 +46,26 @@ function loadSchema(relativePath) {
   return JSON.parse(content);
 }
 
-function toGraphQLName(name) {
-  // Convert snake_case to PascalCase
-  return name
-    .split('_')
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+function pascalCase(name) {
+  return String(name)
+    .split(/[^0-9A-Za-z]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');
+}
+
+function sanitizeGraphQLTypeName(name) {
+  const cleaned = String(name).replace(/[^0-9A-Za-z_]/g, '_');
+  if (cleaned === '') return '_';
+  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
+}
+
+function toGraphQLName(name) {
+  // snake_case имена контрактных схем -> PascalCase; готовые PascalCase-имена
+  // определений (StageCode, AgentId) сохраняем как есть — на них ссылается
+  // рукописная часть SDL (мутации, события).
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !name.includes('_')) return name;
+  return sanitizeGraphQLTypeName(pascalCase(name) || name);
 }
 
 function toGraphQLFieldName(name) {
@@ -60,26 +76,69 @@ function toGraphQLFieldName(name) {
     .join('');
 }
 
-function getGraphQLType(jsonSchema, typeMap, definitions) {
+function sanitizeGraphQLEnumValue(value) {
+  // Значения enum в схемах — строки вида AgentId ("hermes-orchestrator"):
+  // дефис и прочие не [0-9A-Z_] символы заменяем на '_', ведущую цифру
+  // экранируем префиксом '_' ("6-act" -> "_6_ACT").
+  const cleaned = String(value).toUpperCase().replace(/[^0-9A-Z_]/g, '_');
+  if (cleaned === '') return '_';
+  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
+}
+
+function registerEnum(registry, gqlName, rawValues, description) {
+  const sanitized = rawValues.map(sanitizeGraphQLEnumValue);
+  const seen = new Map();
+  for (let i = 0; i < rawValues.length; i += 1) {
+    const clean = sanitized[i];
+    if (seen.has(clean) && seen.get(clean) !== String(rawValues[i])) {
+      throw new Error(`GraphQL enum ${gqlName}: values "${seen.get(clean)}" and "${rawValues[i]}" collide after sanitization (${clean})`);
+    }
+    seen.set(clean, String(rawValues[i]));
+  }
+  const unique = [...new Set(sanitized)];
+  const existing = registry.get(gqlName);
+  if (existing && existing.values.join(',') !== unique.join(',')) {
+    throw new Error(`GraphQL enum name collision: ${gqlName} already registered with different values`);
+  }
+  registry.set(gqlName, { values: unique, description });
+  return gqlName;
+}
+
+function gqlDescription(text, indent = '') {
+  // Описание в GraphQL SDL предшествует определению (поле/тип/enum),
+  // а не следует за ним: старый формат с описанием ПОСЛЕ поля ломал парсинг
+  // на последнем поле типа (после description ожидалось имя, находился "}").
+  if (!text) return '';
+  const escaped = String(text).replace(/"""/g, '\\"\\"\\"');
+  return `${indent}"""\n${indent}${escaped.split('\n').join(`\n${indent}`)}\n${indent}"""\n`;
+}
+
+function defNameFromRef(ref) {
+  const match = String(ref).match(/#\/(?:definitions|\$defs)\/([^/]+)$/);
+  return match ? match[1] : null;
+}
+
+function getGraphQLType(jsonSchema, ctx) {
+  const { kinds, enumRegistry, parentName, propName, isInput } = ctx;
   // Handle $ref
   if (jsonSchema.$ref) {
-    const ref = jsonSchema.$ref;
-    if (ref.startsWith('urn:hermes-protocol:schemas:common:definitions.schema.json#/definitions/')) {
-      const defName = ref.split('/').pop();
-      return toGraphQLName(defName);
-    }
-    if (ref.startsWith('#/definitions/')) {
-      const defName = ref.split('/').pop();
-      return toGraphQLName(defName);
-    }
-    // External ref - fallback to String
-    return 'String';
+    const defName = defNameFromRef(jsonSchema.$ref);
+    if (!defName) return 'String';
+    const kind = kinds.get(defName);
+    const gqlName = sanitizeGraphQLTypeName(defName);
+    if (kind === 'enum' || kind === 'scalar') return gqlName;
+    if (kind === 'object') return isInput ? `${gqlName}Input` : gqlName;
+    // array/other определения и неизвестные ref — JSON-скаляр (валиден везде)
+    return 'JSON';
   }
 
-  // Handle enum
+  // Inline enum: регистрируем именованный тип (раньше возвращался
+  // несуществующий 'Enum', и SDL не собирался вообще).
   if (jsonSchema.enum) {
-    const enumName = jsonSchema.title ? toGraphQLName(jsonSchema.title) : 'Enum';
-    return enumName;
+    const gqlName = sanitizeGraphQLTypeName(
+      jsonSchema.title ? pascalCase(jsonSchema.title) : `${parentName}${pascalCase(propName || 'Enum')}`
+    );
+    return registerEnum(enumRegistry, gqlName, jsonSchema.enum, jsonSchema.description);
   }
 
   // Handle const
@@ -87,15 +146,20 @@ function getGraphQLType(jsonSchema, typeMap, definitions) {
     return 'String';
   }
 
-  // Handle allOf, anyOf, oneOf - use union or first type
-  if (jsonSchema.allOf) {
-    return jsonSchema.allOf.map(s => getGraphQLType(s, typeMap, definitions)).join(' | ');
+  // Комбинаторы в field-позиции: union допустим только между объектными
+  // типами, во входах — никогда; безопасный общий знаменатель — JSON.
+  // Одночленная комбинация раскрывается в единственный член.
+  const combinator = jsonSchema.allOf || jsonSchema.anyOf || jsonSchema.oneOf;
+  if (combinator) {
+    if (combinator.length === 1) return getGraphQLType(combinator[0], ctx);
+    return 'JSON';
   }
-  if (jsonSchema.anyOf) {
-    return jsonSchema.anyOf.map(s => getGraphQLType(s, typeMap, definitions)).join(' | ');
-  }
-  if (jsonSchema.oneOf) {
-    return jsonSchema.oneOf.map(s => getGraphQLType(s, typeMap, definitions)).join(' | ');
+
+  // type: ['string', 'null'] и подобные массивы типов
+  if (Array.isArray(jsonSchema.type)) {
+    const nonNull = jsonSchema.type.find((t) => t !== 'null');
+    if (!nonNull) return 'String';
+    return getGraphQLType({ ...jsonSchema, type: nonNull }, ctx);
   }
 
   // Handle object type
@@ -105,7 +169,7 @@ function getGraphQLType(jsonSchema, typeMap, definitions) {
 
   // Handle array type
   if (jsonSchema.type === 'array') {
-    const itemType = jsonSchema.items ? getGraphQLType(jsonSchema.items, typeMap, definitions) : 'JSON';
+    const itemType = jsonSchema.items ? getGraphQLType(jsonSchema.items, ctx) : 'JSON';
     return `[${itemType}]`;
   }
 
@@ -149,10 +213,6 @@ function generateGraphQLSchema() {
   const definitionsSchema = schemas['definitions'] || loadSchema('common/definitions.schema.json');
   const definitions = definitionsSchema.definitions || {};
 
-  const typeMap = new Map();
-  const enumMap = new Map();
-  const inputTypeMap = new Map();
-
   // Custom scalars
   const customScalars = [
     'scalar DateTime',
@@ -164,82 +224,107 @@ function generateGraphQLSchema() {
     'scalar Base64'
   ];
 
-  // Generate enum types from definitions
-  const enumDefinitions = [];
-  for (const [defName, defSchema] of Object.entries(definitions)) {
-    if (defSchema.enum) {
-      const gqlName = toGraphQLName(defName);
-      const values = defSchema.enum.map(v => `  ${v.toUpperCase()}`).join('\n');
-      const desc = defSchema.description ? `\n  \"\"\"\n  ${defSchema.description.split('\n').join('\n  ')}\n  \"\"\"` : '';
-      enumDefinitions.push(`enum ${gqlName} {${desc}\n${values}\n}`);
-      enumMap.set(defName, gqlName);
+  // Определения из ВСЕХ схем (handoff п.5/H10): раньше брались только common,
+  // из-за чего StageCode (execution_plan) и прочие локальные определения
+  // оставались висячими ссылками. Коллизия имени с разным содержимым — throw.
+  const collectedDefinitions = new Map();
+  for (const [basename, schema] of Object.entries(schemas)) {
+    for (const [defName, defSchema] of Object.entries(schema.definitions || {})) {
+      const previous = collectedDefinitions.get(defName);
+      if (previous && JSON.stringify(previous.schema) !== JSON.stringify(defSchema)) {
+        throw new Error(`GraphQL definition collision: "${defName}" in ${previous.source} vs ${basename} with different content`);
+      }
+      collectedDefinitions.set(defName, { schema: defSchema, source: basename });
     }
   }
 
-  // Generate input types for contract schemas
-  const contractSchemas = [
-    'execution_request', 'execution_plan', 'orchestration_output', 'project_aar',
-    'it_landscape', 'research_task', 'research_plan', 'research_output',
-    'product_brief', 'product_strategy',
-    'ba_input_contract', 'business_requirements',
-    'regulatory_checklist', 'legal_review_request', 'legal_compliance_report',
-    'brief_schema', 'synthesist_output',
-    'clarification_questions', 'clarification_answers',
-    'eval_request', 'evaluation_report',
-    'agent_tuning_log', 'flight_log'
-  ];
+  const kinds = new Map();
+  for (const [defName, { schema: defSchema }] of collectedDefinitions) {
+    if (defSchema.enum) kinds.set(defName, 'enum');
+    else if (defSchema.type === 'object' || defSchema.properties) kinds.set(defName, 'object');
+    else if (['string', 'number', 'integer', 'boolean'].includes(defSchema.type) || defSchema.const !== undefined) kinds.set(defName, 'scalar');
+    else kinds.set(defName, 'other');
+  }
+
+  const enumRegistry = new Map();
+
+  // Скалярные и enum-определения регистрируем первыми; object-определения
+  // генерируем с полями (ссылки между определениями разрешаются через kinds).
+  const definitionTypeDefinitions = [];
+  for (const [defName, { schema: defSchema }] of collectedDefinitions) {
+    const kind = kinds.get(defName);
+    const gqlName = sanitizeGraphQLTypeName(defName);
+    if (kind === 'enum') {
+      registerEnum(enumRegistry, gqlName, defSchema.enum, defSchema.description);
+    } else if (kind === 'scalar') {
+      definitionTypeDefinitions.push(`scalar ${gqlName}`);
+    }
+  }
+  for (const [defName, { schema: defSchema }] of collectedDefinitions) {
+    if (kinds.get(defName) !== 'object' || !defSchema.properties) continue;
+    const gqlName = sanitizeGraphQLTypeName(defName);
+    for (const isInput of [false, true]) {
+      const typeName = isInput ? `${gqlName}Input` : gqlName;
+      const fields = Object.entries(defSchema.properties).map(([propName, propSchema]) => {
+        const fieldType = getGraphQLType(propSchema, { kinds, enumRegistry, parentName: gqlName, propName, isInput });
+        const requiredMark = defSchema.required?.includes(propName) ? '!' : '';
+        return `${gqlDescription(propSchema.description, '  ')}  ${toGraphQLFieldName(propName)}: ${fieldType}${requiredMark}`;
+      });
+      definitionTypeDefinitions.push(`${gqlDescription(defSchema.description, '')}${isInput ? 'input' : 'type'} ${typeName} {\n${fields.join('\n')}\n}`);
+    }
+  }
+
+  // Контрактные схемы — скан schemas/ минус явный EXCLUDED (handoff п.5/H10).
+  const EXCLUDED_GRAPHQL_SCHEMAS = new Set([
+    // Сюда добавлять только с обоснованием в комментарии.
+  ]);
+  const contractSchemas = Object.keys(schemas)
+    .filter((name) => name !== 'definitions' && !EXCLUDED_GRAPHQL_SCHEMAS.has(name))
+    .sort();
+
+  const buildFields = (cleanSchema, gqlName, isInput) =>
+    Object.entries(cleanSchema.properties).map(([propName, propSchema]) => {
+      const fieldType = getGraphQLType(propSchema, { kinds, enumRegistry, parentName: gqlName, propName, isInput });
+      const requiredMark = cleanSchema.required?.includes(propName) ? '!' : '';
+      return `${gqlDescription(propSchema.description, '  ')}  ${toGraphQLFieldName(propName)}: ${fieldType}${requiredMark}`;
+    });
 
   // Generate object types for contract schemas
   const objectTypeDefinitions = [];
 
   for (const schemaName of contractSchemas) {
-    if (!schemas[schemaName]) continue;
-
+    if (!schemas[schemaName]) {
+      throw new Error(`Contract schema "${schemaName}" disappeared between scan and generation`);
+    }
     const schema = schemas[schemaName];
     const { $id, $schema, 'x-i18n': _, ...cleanSchema } = schema;
     const gqlName = toGraphQLName(schemaName);
 
     if (cleanSchema.properties) {
-      const fields = [];
-      for (const [propName, propSchema] of Object.entries(cleanSchema.properties)) {
-        const fieldName = toGraphQLFieldName(propName);
-        const gqlType = getGraphQLType(propSchema, typeMap, definitions);
-        const isRequired = cleanSchema.required?.includes(propName) || false;
-        const requiredMark = isRequired ? '!' : '';
-        const desc = propSchema.description ? `\n    \"\"\"\n    ${propSchema.description.split('\n').join('\n    ')}\n    \"\"\"` : '';
-        fields.push(`  ${fieldName}: ${gqlType}${requiredMark}${desc}`);
-      }
-
-      const schemaDesc = cleanSchema.description ? `\n  \"\"\"\n  ${cleanSchema.description.split('\n').join('\n  ')}\n  \"\"\"` : '';
-      objectTypeDefinitions.push(`type ${gqlName} {${schemaDesc}\n${fields.join('\n')}\n}`);
+      const fields = buildFields(cleanSchema, gqlName, false);
+      objectTypeDefinitions.push(`${gqlDescription(cleanSchema.description, '')}type ${gqlName} {\n${fields.join('\n')}\n}`);
     }
   }
 
   // Generate input types for mutations
   const inputTypeDefinitions = [];
   for (const schemaName of contractSchemas) {
-    if (!schemas[schemaName]) continue;
-
     const schema = schemas[schemaName];
     const { $id, $schema, 'x-i18n': _, ...cleanSchema } = schema;
     const gqlName = toGraphQLName(schemaName);
     const inputName = `${gqlName}Input`;
 
     if (cleanSchema.properties) {
-      const fields = [];
-      for (const [propName, propSchema] of Object.entries(cleanSchema.properties)) {
-        const fieldName = toGraphQLFieldName(propName);
-        const gqlType = getGraphQLType(propSchema, typeMap, definitions);
-        const isRequired = cleanSchema.required?.includes(propName) || false;
-        const requiredMark = isRequired ? '!' : '';
-        const desc = propSchema.description ? `\n    \"\"\"\n    ${propSchema.description.split('\n').join('\n    ')}\n    \"\"\"` : '';
-        fields.push(`  ${fieldName}: ${gqlType}${requiredMark}${desc}`);
-      }
-
-      const schemaDesc = cleanSchema.description ? `\n  \"\"\"\n  ${cleanSchema.description.split('\n').join('\n  ')}\n  \"\"\"` : '';
-      inputTypeDefinitions.push(`input ${inputName} {${schemaDesc}\n${fields.join('\n')}\n}`);
+      const fields = buildFields(cleanSchema, gqlName, true);
+      inputTypeDefinitions.push(`${gqlDescription(cleanSchema.description, '')}input ${inputName} {\n${fields.join('\n')}\n}`);
     }
   }
+
+  // Enum-определения собираем в конце: registry к этому моменту полон
+  // (определения + inline-enum'ы полей контрактов и определений).
+  const enumDefinitions = [...enumRegistry.entries()].map(([name, { values, description }]) =>
+    `${gqlDescription(description, '')}enum ${name} {\n${values.map((v) => `  ${v}`).join('\n')}\n}`
+  );
 
   // Generate payload types for mutations
   const payloadTypeDefinitions = [];
@@ -275,8 +360,8 @@ function generateGraphQLSchema() {
     '',
     '# Final output queries',
     '  orchestrationOutput(projectId: ProjectId!): OrchestrationOutput',
-    '  projectAAR(projectId: ProjectId!): ProjectAAR',
-    '  itLandscape(projectId: ProjectId!): ITLandscape'
+    '  projectAAR(projectId: ProjectId!): ProjectAar',
+    '  itLandscape(projectId: ProjectId!): ItLandscape'
   ].join('\n');
 
   // Mutation type
@@ -299,7 +384,7 @@ function generateGraphQLSchema() {
     '  requestLegalReview(projectId: ProjectId!, input: LegalReviewRequestInput!): RequestLegalReviewPayload!',
     '',
     '# Analysis mutations',
-    '  submitBAInput(projectId: ProjectId!, input: BAInputContractInput!): SubmitBAInputPayload!',
+    '  submitBAInput(projectId: ProjectId!, input: BaInputContractInput!): SubmitBAInputPayload!',
     '',
     '# Synthesis mutations',
     '  submitSynthesisBrief(projectId: ProjectId!, input: BriefSchemaInput!): SubmitSynthesisBriefPayload!',
@@ -362,6 +447,12 @@ interface Artifact {
 }
 
 # =============================================================================
+# DEFINITION TYPES (common + schema-local definitions: scalars, enums, objects)
+# =============================================================================
+
+${definitionTypeDefinitions.join('\n\n')}
+
+# =============================================================================
 # OBJECT TYPES (Contract schemas)
 # =============================================================================
 
@@ -416,7 +507,7 @@ type RequestLegalReviewPayload {
 }
 
 type SubmitBAInputPayload {
-  baInput: BAInputContract!
+  baInput: BaInputContract!
   errors: [Error!]
 }
 
@@ -516,7 +607,7 @@ input ProjectFilter {
 
 input FlightLogFilter {
   agentId: AgentId
-  phase: FlightLogPhase
+  phase: String
   startTime: DateTime
   endTime: DateTime
 }
@@ -600,6 +691,26 @@ ${subscriptionFields}
 # =============================================================================
 # ADDITIONAL SUPPORTING TYPES
 # =============================================================================
+
+input ApproveExecutionPlanInput {
+  approvedByHuman: Boolean
+  comments: String
+}
+
+input ApproveStageGateInput {
+  humanVerdict: StageGateVerdict
+  comments: String
+}
+
+input SubmitFinalGateInput {
+  verdict: StageGateVerdict
+  comments: String
+}
+
+input WebhookRegistrationInput {
+  url: URL!
+  events: [String!]!
+}
 
 type StageGateHistoryEntry {
   stage: Int!
@@ -708,21 +819,32 @@ schema {
 try {
   const sdl = generateGraphQLSchema();
 
+  // Валидация собранного SDL: parse + проверка типов/ссылок. Раньше
+  // генератор годами писал невалидный SDL (enum с дефисами, несуществующий
+  // тип Enum, висячие ссылки) — теперь это явный fail генерации и CI.
+  let schema;
+  try {
+    schema = buildSchema(sdl);
+  } catch (error) {
+    console.error('❌ Generated GraphQL SDL does not build:', error.message);
+    process.exit(1);
+  }
+
   // Write SDL
   const sdlPath = path.join(outputDir, 'schema.graphql');
   fs.writeFileSync(sdlPath, sdl, 'utf8');
   console.log(`✅ Generated ${sdlPath}`);
 
-  // Also write a JSON introspection-like format for tools
-  const introspection = {
-    __schema: {
-      description: 'Hermes Protocol GraphQL Schema',
-      types: [] // Would need full introspection - skipping for brevity
-    }
-  };
+  // Introspection — настоящий, из собранной схемы (раньше была заглушка
+  // с пустым types, маскировавшая невалидность SDL).
+  const introspectionResult = graphqlSync({ schema, source: getIntrospectionQuery() });
+  if (introspectionResult.errors) {
+    console.error('❌ GraphQL introspection failed:', introspectionResult.errors.map((e) => e.message).join('; '));
+    process.exit(1);
+  }
   const jsonPath = path.join(outputDir, 'schema.json');
-  fs.writeFileSync(jsonPath, JSON.stringify(introspection, null, 2), 'utf8');
-  console.log(`✅ Generated ${jsonPath} (introspection stub)`);
+  fs.writeFileSync(jsonPath, JSON.stringify(introspectionResult.data, null, 2), 'utf8');
+  console.log(`✅ Generated ${jsonPath} (introspection)`);
 
   // Stats
   const typeCount = (sdl.match(/^type \w+/gm) || []).length;

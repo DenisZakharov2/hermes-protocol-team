@@ -12,7 +12,7 @@ from hermes_protocol import (
     LegalComplianceReport,
     EvaluationReport,
     OrchestrationOutput,
-    ProjectAAR,
+    ProjectAar,
     # Enums
     DomainContext,
     RiskLevel,
@@ -47,49 +47,43 @@ def create_product_strategy():
     from hermes_protocol import (
         ProductStrategy,
         ProductConcept,
+        TariffStructure,
         FinancialModel,
         RegulatoryGuardrails,
-        PrioritizationRICE,
+        PskLimitCheck,
+        MplLimitCheck,
+        CbrMgsCompliance,
+        PrioritizationRice,
     )
-    
+
     strategy = ProductStrategy(
         task_id="PM_2026_01",
         project_id="SAV_DEP_2026_01",
         product_concept=ProductConcept(
-            name="Premium Savings Account",
-            description="High-yield savings account with tiered interest rates",
-            target_segment="Retail banking - mass affluent",
-            key_features=[
-                "Tiered interest rates (3.5%-5.0%)",
-                "No monthly fees",
-                "Mobile-first management",
-                "Automatic savings rules"
-            ]
+            value_proposition="High-yield savings account with tiered interest rates and no monthly fees",
+            target_segments=["Retail banking - mass affluent"],
+            tariff_structure=TariffStructure(
+                base_rate_percent=3.5,
+                welcome_rate_percent=5.0,
+                mgs_percent=4.5,
+            ),
         ),
         financial_model=FinancialModel(
-            projected_nim_percent=2.5,
-            projected_nii=500000000,
-            cof_cost_of_funds_percent=8.0,
             funding_volume_rub=20000000000,
+            welcome_rate_share_percent=35.0,
             placement_rate_percent=12.0,
             opex_percent=1.5,
-            assumptions={
-                "customer_acquisition_cost": 1500,
-                "monthly_churn_rate": 0.02,
-                "average_balance": 500000
-            }
+            projected_nii=500000000,
+            projected_nim_percent=2.5,
+            cof_cost_of_funds_percent=8.0,
+            ltv_cac_ratio=3.2,
         ),
         regulatory_guardrails=RegulatoryGuardrails(
-            mgs_percent=4.5,
-            psk_percent=12.0,
-            max_rate_spread=4.0,
-            required_disclosures=[
-                "Interest rate calculation method",
-                "Early withdrawal penalties",
-                "Tax implications"
-            ]
+            psk_limit_check=PskLimitCheck.PASSED,
+            mpl_limit_check=MplLimitCheck.PASSED,
+            cbr_mgs_compliance=CbrMgsCompliance.PASSED,
         ),
-        prioritization_rice=PrioritizationRICE(
+        prioritization_rice=PrioritizationRice(
             reach=50000,
             impact=4,
             confidence_percent=85,
@@ -123,8 +117,7 @@ def demonstrate_validation():
     """Show validation in action."""
     from pydantic import ValidationError
     
-    print("
-=== Validation Examples ===")
+    print("\n=== Validation Examples ===")
     
     # Valid request
     try:
@@ -143,8 +136,7 @@ def demonstrate_validation():
             # Missing domain_context and output_requirements
         )
     except ValidationError as e:
-        print("
-❌ Expected validation error for missing fields:")
+        print("\n❌ Expected validation error for missing fields:")
         for error in e.errors():
             print(f"  - {error['loc']}: {error['msg']}")
 
@@ -152,8 +144,7 @@ def demonstrate_serialization():
     """Show serialization/deserialization."""
     import json
     
-    print("
-=== Serialization Examples ===")
+    print("\n=== Serialization Examples ===")
     
     request = create_execution_request()
     
@@ -164,13 +155,11 @@ def demonstrate_serialization():
     
     # To dict (JSON-serializable)
     data = request.model_dump(mode='json')
-    print(f"
-Dict keys: {list(data.keys())}")
+    print(f"\nDict keys: {list(data.keys())}")
     
     # From JSON
     parsed = ExecutionRequest.model_validate_json(json_str)
-    print(f"
-✅ Round-trip successful: {parsed.project_id}")
+    print(f"\n✅ Round-trip successful: {parsed.project_id}")
 
 def main():
     print("Hermes Protocol Python Models - Basic Usage Examples")
@@ -181,16 +170,14 @@ def main():
     demonstrate_serialization()
     
     # Create and show product strategy
-    print("
-=== Product Strategy Example ===")
+    print("\n=== Product Strategy Example ===")
     strategy = create_product_strategy()
-    print(f"Product: {strategy.product_concept.name}")
+    print(f"Product: {strategy.product_concept.value_proposition}")
     print(f"NIM: {strategy.financial_model.projected_nim_percent}%")
     print(f"NII: {strategy.financial_model.projected_nii:,.0f} RUB")
     print(f"RICE Score: {strategy.prioritization_rice.score:,.2f}")
     
-    print("
-✅ All examples completed successfully!")
+    print("\n✅ All examples completed successfully!")
 
 if __name__ == "__main__":
     main()
