@@ -26,17 +26,17 @@
       }
     ],
     "data_origin": "untrusted",
-    "schema_version": "5.5.0"
+    "schema_version": "5.6.0"
   },
   "producer_agent_id": "multi-source-researcher",
   "produced_at": "2026-11-28T10:00:00Z",
-  "content_hash": "sha256:c0183a5731ab965e53f7e0a3fe7f9cb2633c68a893a77a27678a924d09a1a132",
+  "content_hash": "sha256:9584fcfd94720c8c3c087e1feceef40872342cc191ee31347d3c727f9cf113e9",
   "signature": {
     "algorithm": "ed25519",
     "key_id": "demo-2026",
-    "value": "wLN2gDaEbsodlRYiOvy6H_idr2ACJji7_Li-xEJXDf-y32bxM3Pc8GpabroALjOGMx73zynnPQv4gVAoxn5FDA"
+    "value": "kixMtGh8apzcM7UKQtmw-YnRTjJYteRFbup73Im5L9lJdM1uNJDyCSGrTqrMtbgIHvvdrRqjoT0TzaryT1UHCA"
   },
   "trust_level": "agent-produced",
   "parent_hashes": [],
-  "schema_version": "5.5.0"
+  "schema_version": "5.6.0"
 }

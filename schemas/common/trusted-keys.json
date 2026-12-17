@@ -3,7 +3,7 @@
     {
       "key_id": "demo-2026",
       "algorithm": "ed25519",
-      "fingerprint": "sha256:19d646e07e76cb8eb43b15c10739f043e07915471b268c2afa7cf42b7f90b6b6",
+      "fingerprint": "sha256:f830f997a2111d1a5f45948b03c1f036cdc874958e98b21265fecc8d96205b9f",
       "demo": true,
       "note": "Demo key for the shipped examples/signed_artifact.example.json only. Its private key was discarded after signing, so it cannot sign new artifacts. Run `npm run init:signing` to generate and pin your own key; remove this demo entry when you do."
     }
