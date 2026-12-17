@@ -2837,15 +2837,32 @@
           "artifact_type": {
             "type": "string",
             "enum": [
-              "research_output",
-              "product_strategy",
+              "agent_manifest",
+              "agent_tuning_log",
+              "ba_input_contract",
+              "brief_schema",
               "business_requirements",
-              "legal_compliance_report",
+              "clarification_answers",
+              "clarification_questions",
+              "eval_request",
               "evaluation_report",
-              "orchestration_output",
-              "flight_log",
-              "project_aar",
+              "execution_metrics",
               "execution_plan",
+              "execution_request",
+              "flight_log",
+              "it_landscape",
+              "jurisdiction_profile",
+              "legal_compliance_report",
+              "legal_review_request",
+              "orchestration_output",
+              "precedent",
+              "product_brief",
+              "product_strategy",
+              "project_aar",
+              "regulatory_checklist",
+              "research_output",
+              "research_plan",
+              "research_task",
               "synthesist_output"
             ],
             "description": "Тип вложенного артефакта. Валидируется отдельно по своей схеме перед подписью."
@@ -2865,7 +2882,7 @@
           },
           "content_hash": {
             "type": "string",
-            "description": "SHA-256 от канонического JSON (RFC 8785) артефакта без полей signature и content_hash.",
+            "description": "SHA-256 от канонического JSON всего конверта signed_artifact без полей signature и content_hash (схема подписи v2: артефакт, artifact_type, producer_agent_id, produced_at, trust_level, parent_hashes, project_id/schema_version при наличии).",
             "pattern": "^sha256:[a-f0-9]{64}$"
           },
           "signature": {
@@ -2881,7 +2898,7 @@
               },
               "key_id": {
                 "type": "string",
-                "description": "Идентификатор公開 ключа агента (например, agent:hermes-orchestrator:2026)."
+                "description": "Идентификатор публичного ключа (например, owner-2026). Доверенным считается только ключ, запиненный в schemas/common/trusted-keys.json с совпадающим fingerprint."
               },
               "value": {
                 "type": "string",

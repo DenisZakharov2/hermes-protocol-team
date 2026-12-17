@@ -1105,13 +1105,25 @@
         "interfaces": null,
         "enumValues": [
           {
-            "name": "RESEARCH_OUTPUT",
+            "name": "AGENT_MANIFEST",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
           },
           {
-            "name": "PRODUCT_STRATEGY",
+            "name": "AGENT_TUNING_LOG",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "BA_INPUT_CONTRACT",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "BRIEF_SCHEMA",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
@@ -1123,7 +1135,19 @@
             "deprecationReason": null
           },
           {
-            "name": "LEGAL_COMPLIANCE_REPORT",
+            "name": "CLARIFICATION_ANSWERS",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "CLARIFICATION_QUESTIONS",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "EVAL_REQUEST",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
@@ -1135,7 +1159,19 @@
             "deprecationReason": null
           },
           {
-            "name": "ORCHESTRATION_OUTPUT",
+            "name": "EXECUTION_METRICS",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "EXECUTION_PLAN",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "EXECUTION_REQUEST",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
@@ -1147,13 +1183,79 @@
             "deprecationReason": null
           },
           {
+            "name": "IT_LANDSCAPE",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "JURISDICTION_PROFILE",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "LEGAL_COMPLIANCE_REPORT",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "LEGAL_REVIEW_REQUEST",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "ORCHESTRATION_OUTPUT",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "PRECEDENT",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "PRODUCT_BRIEF",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "PRODUCT_STRATEGY",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "PROJECT_AAR",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
           },
           {
-            "name": "EXECUTION_PLAN",
+            "name": "REGULATORY_CHECKLIST",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "RESEARCH_OUTPUT",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "RESEARCH_PLAN",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "RESEARCH_TASK",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
@@ -5470,7 +5572,7 @@
           },
           {
             "name": "producerAgentId",
-            "description": "Агент, создавший артефакт и подпись.",
+            "description": "Агент, создавший артефакт. Подписывает артефакт владелец ключа signature.key_id (может отличаться от продюсера) — ключ добавляется пользователем через `npm run init:signing`.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -5514,7 +5616,7 @@
           },
           {
             "name": "contentHash",
-            "description": "SHA-256 от канонического JSON (RFC 8785) артефакта без полей signature и content_hash.",
+            "description": "SHA-256 от канонического JSON всего конверта signed_artifact без полей signature и content_hash (схема подписи v2: артефакт, artifact_type, producer_agent_id, produced_at, trust_level, parent_hashes, project_id/schema_version при наличии).",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -8855,7 +8957,7 @@
           },
           {
             "name": "producerAgentId",
-            "description": "Агент, создавший артефакт и подпись.",
+            "description": "Агент, создавший артефакт. Подписывает артефакт владелец ключа signature.key_id (может отличаться от продюсера) — ключ добавляется пользователем через `npm run init:signing`.",
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -8893,7 +8995,7 @@
           },
           {
             "name": "contentHash",
-            "description": "SHA-256 от канонического JSON (RFC 8785) артефакта без полей signature и content_hash.",
+            "description": "SHA-256 от канонического JSON всего конверта signed_artifact без полей signature и content_hash (схема подписи v2: артефакт, artifact_type, producer_agent_id, produced_at, trust_level, parent_hashes, project_id/schema_version при наличии).",
             "type": {
               "kind": "NON_NULL",
               "name": null,

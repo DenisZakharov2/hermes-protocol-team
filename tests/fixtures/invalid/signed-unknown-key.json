@@ -14,11 +14,11 @@
   },
   "producer_agent_id": "multi-source-researcher",
   "produced_at": "2026-11-28T10:00:00Z",
-  "content_hash": "sha256:024e906a4bf191377e2c9ba130cf818e98611c44b934741f49c2836d369b95ae",
+  "content_hash": "sha256:0df0fbc5a574f36b677e78a46bf4a208de8edd815dc75fca1070439a1492b57b",
   "signature": {
     "algorithm": "ed25519",
     "key_id": "agent:unknown-key:9999",
-    "value": "BASE64URL_SOME_SIGNATURE_VALUE_XXXXXX"
+    "value": "cGmS5tH4bjQJJC0DE5g25lc7ZK4raVlVOcRLdt0_NBeeeB71dGRHZBI7SehcetmlycE3rw_cBYqHZDF-X28YDA"
   },
   "trust_level": "agent-produced",
   "parent_hashes": [],

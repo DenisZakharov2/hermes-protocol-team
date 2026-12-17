@@ -19,6 +19,7 @@ import {
   loadQualityWeights,
   loadSourceAllowlist,
   loadMandatoryPipeline,
+  loadTrustedKeys,
   assertQualityAxesMatchSchema as assertQualityAxesMatchSchemaShared,
 } from './lib/validator-config.mjs';
 
@@ -133,9 +134,11 @@ try {
 const SOURCE_ALLOWLIST_PATH = path.join(schemasDir, 'common', 'source-allowlist.json');
 let SOURCE_ALLOWLIST;
 let MANDATORY_PIPELINE;
+let TRUSTED_KEYS;
 try {
   SOURCE_ALLOWLIST = loadSourceAllowlist(schemasDir);
   MANDATORY_PIPELINE = loadMandatoryPipeline(schemasDir);
+  TRUSTED_KEYS = loadTrustedKeys(schemasDir);
 } catch (error) {
   console.error(`❌ ${error.message}`);
   process.exit(1);
@@ -175,6 +178,7 @@ const {
   allowlistPath: SOURCE_ALLOWLIST_PATH,
   mandatoryPipeline: MANDATORY_PIPELINE,
   publicKeysDir: path.join(repoRoot, 'memory', 'keys', 'public'),
+  trustedKeys: TRUSTED_KEYS,
 });
 
 // Wrap invariant checks to match validate-json's calling convention (4 args: data, validators, orchestrationOutput, options)
@@ -323,14 +327,11 @@ for (const example of examples) {
     console.warn(`⚠️  STALE LEGAL CONTOUR ${examplePath}: ${warning} (warning only for repo examples)`);
   }
 
-  // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
-  if (
-    POLICY_CONFIG.security?.require_signed_artifacts === true &&
-    data.content_hash &&
-    data.signature &&
-    typeof data.signature === 'object'
-  ) {
-    const signedErrors = signedArtifactInvariantErrors(data);
+  // Provenance (Constitution v5, §4): подпись верифицируется один раз,
+  // когда артефакт несёт поля подписи; для signed_artifact это уже сделал
+  // диспетч инвариантов выше. Пинятся только ключи из trusted-keys.json.
+  if (base !== 'signed_artifact' && (data.content_hash || data.signature)) {
+    const signedErrors = invariantChecks.signed_artifact(data, {});
     for (const err of signedErrors) invariantErrors.push(`signed_artifact: ${err}`);
   }
 
@@ -451,14 +452,9 @@ for (const skillFile of skillFiles) {
       console.warn(`⚠️  STALE LEGAL CONTOUR ${label}: ${warning} (warning only for repo skill blocks)`);
     }
 
-    // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
-    if (
-      POLICY_CONFIG.security?.require_signed_artifacts === true &&
-      data.content_hash &&
-      data.signature &&
-      typeof data.signature === 'object'
-    ) {
-      const signedErrors = signedArtifactInvariantErrors(data);
+    // Provenance: см. блок в цикле примеров — один вызов, без дублей.
+    if (base !== 'signed_artifact' && (data.content_hash || data.signature)) {
+      const signedErrors = invariantChecks.signed_artifact(data, {});
       for (const err of signedErrors) invariantErrors.push(`signed_artifact: ${err}`);
     }
 

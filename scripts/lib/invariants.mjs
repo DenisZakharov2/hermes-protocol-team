@@ -13,8 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import { computeContentHash } from './signed-artifact.mjs';
+import { verifySignedArtifact } from './signed-artifact.mjs';
 import { validateSourceUrl, isAllowedSourceHost as isAllowedByList } from './source-url.mjs';
 
 export const RISK_ORDER = {
@@ -47,52 +46,18 @@ export const NON_JSON_ARTIFACT_TYPES = new Set([
 export { isAllowedByList };
 
 /**
- * Инвариант signed_artifact: целостность content_hash (всегда, без ключей) +
- * криптографическая подпись, если доступны публичные ключи (Constitution v5, раздел 4).
- * Оркестратор подписывает артефакты перед записью в память; ключи живут в
- * memory/keys/public/ (gitignored), поэтому в CI проверяется только хеш.
+ * Инвариант signed_artifact — единая семантика с reference-верификатором
+ * (signed-artifact.mjs): хэш по всему конверту, подпись обязательна,
+ * при переданных trustedKeys доверяются только запиненные ключи с
+ * совпадающим fingerprint (Constitution v5, раздел 4; подпись опциональна
+ * для пользователя: свой ключ добавляется через `npm run init:signing`).
+ * Публичные ключи фабрика грузит из memory/keys/public/.
  */
-export function signedArtifactInvariantErrors(data, publicKeys) {
-  const errors = [];
+export function signedArtifactInvariantErrors(data, publicKeys, trustedKeys = undefined) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    errors.push('signed_artifact must be an object');
-    return errors;
+    return ['signed_artifact must be an object'];
   }
-  // 1. Content hash — защита от подмены артефакта в памяти
-  const expectedHash = computeContentHash(data.artifact || data);
-  if (data.content_hash !== expectedHash) {
-    errors.push(`content_hash mismatch: expected ${expectedHash}, got ${data.content_hash}`);
-  }
-  // 2. Подпись — только при наличии ключей
-  if (data.signature && typeof data.signature === 'object') {
-    const { algorithm, key_id, value } = data.signature;
-    const publicKey = publicKeys.get(key_id);
-    if (!publicKey) {
-      errors.push(`unknown key_id: ${key_id}`);
-    } else {
-      try {
-        const signatureBuffer = Buffer.from(value, 'base64url');
-        const hashData = Buffer.from(data.content_hash);
-        let verified = false;
-        if (algorithm === 'ed25519') {
-          verified = crypto.verify(null, hashData, publicKey, signatureBuffer);
-        } else if (algorithm === 'ecdsa-p256-sha256') {
-          verified = crypto.verify('sha256', hashData, publicKey, signatureBuffer);
-        } else {
-          errors.push(`unsupported algorithm: ${algorithm}`);
-        }
-        if (!verified && !errors.some((e) => e.includes('unsupported algorithm'))) {
-          errors.push('signature verification failed');
-        }
-      } catch (err) {
-        errors.push(`signature verification error: ${err.message}`);
-      }
-    }
-
-    return errors;
-  }
-
-  return errors;
+  return verifySignedArtifact(data, publicKeys ?? new Map(), trustedKeys).errors;
 }
 
 export function createInvariantChecks(deps) {
@@ -103,6 +68,7 @@ export function createInvariantChecks(deps) {
     allowlistPath: SOURCE_ALLOWLIST_PATH,
     mandatoryPipeline: MANDATORY_PIPELINE,
     publicKeysDir,
+    trustedKeys: TRUSTED_KEYS,
   } = deps;
   const PUBLIC_KEYS_DIR = publicKeysDir;
 
@@ -909,7 +875,7 @@ export function createInvariantChecks(deps) {
     project_aar: projectAarInvariantErrors,
     regulatory_checklist: regulatoryChecklistInvariantErrors,
     flight_log: flightLogInvariantErrors,
-    signed_artifact: (data, options = {}) => signedArtifactInvariantErrors(data, PUBLIC_KEYS),
+    signed_artifact: (data, options = {}) => signedArtifactInvariantErrors(data, PUBLIC_KEYS, TRUSTED_KEYS),
     agent_manifest: agentManifestInvariantErrors,
   };
 

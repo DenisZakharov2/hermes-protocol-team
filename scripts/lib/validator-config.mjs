@@ -111,6 +111,47 @@ export function loadSourceAllowlist(schemasDir) {
   return normalized;
 }
 
+/**
+ * Пиннинг ключей подписи: schemas/common/trusted-keys.json —
+ * { "keys": [{ "key_id", "algorithm", "fingerprint": "sha256:<hex>", "demo"? }] }.
+ * Подпись считается доверенной, только если key_id запинен здесь и публичный
+ * ключ из memory/keys/public/ совпадает по fingerprint (см. init:signing —
+ * пользователь добавляет свой ключ сам; shipped demo-пин нужен лишь для
+ * примера в репозитории). Битый файл/записи — throw (fail-closed).
+ * Возвращает Map key_id -> { fingerprint, algorithm, demo }.
+ */
+export function loadTrustedKeys(schemasDir) {
+  const configPath = path.join(schemasDir, 'common', 'trusted-keys.json');
+  const parsed = readJsonFile(configPath, 'конфиг доверенных ключей');
+  if (!Array.isArray(parsed.keys)) {
+    throw new Error(`${configPath}: поле "keys" должно быть массивом`);
+  }
+  const pins = new Map();
+  for (const entry of parsed.keys) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`${configPath}: запись ключа должна быть объектом`);
+    }
+    const { key_id, fingerprint, algorithm, demo } = entry;
+    if (typeof key_id !== 'string' || !key_id.trim()) {
+      throw new Error(`${configPath}: key_id должен быть непустой строкой`);
+    }
+    if (pins.has(key_id)) {
+      throw new Error(`${configPath}: дублирующийся key_id "${key_id}"`);
+    }
+    if (typeof fingerprint !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(fingerprint)) {
+      throw new Error(`${configPath}: fingerprint для key_id "${key_id}" должен быть "sha256:<64 hex>"`);
+    }
+    if (algorithm !== undefined && !['ed25519', 'ecdsa-p256-sha256'].includes(algorithm)) {
+      throw new Error(`${configPath}: неподдерживаемый algorithm для key_id "${key_id}": ${algorithm}`);
+    }
+    if (demo !== undefined && typeof demo !== 'boolean') {
+      throw new Error(`${configPath}: demo для key_id "${key_id}" должен быть boolean`);
+    }
+    pins.set(key_id, { fingerprint, algorithm, demo: demo === true });
+  }
+  return pins;
+}
+
 export function loadMandatoryPipeline(schemasDir) {
   const schemaPath = path.join(schemasDir, 'execution_plan.schema.json');
   const schema = readJsonFile(schemaPath, 'схема execution_plan');

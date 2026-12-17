@@ -3,7 +3,9 @@
   "artifact": {
     "task_id": "REQ_RES_2026_01",
     "project_id": "SAV_DEP_2026_01",
-    "key_takeaways": ["Подмененный тезис"],
+    "key_takeaways": [
+      "Подмененный тезис"
+    ],
     "quantifiable_metrics": [],
     "conflicts_and_limitations": [],
     "sources": [],
@@ -15,8 +17,8 @@
   "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "signature": {
     "algorithm": "ed25519",
-    "key_id": "agent-orchestrator-2026",
-    "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    "key_id": "demo-2026",
+    "value": "vd3oFOnLzEwNo2a5OlGi4ERgla7bHnUk7gwGCQRllCHu__8ut_zdYHbUMWWQfx0_m7hRbtoK_Zwkg4Hbo6rHAQ"
   },
   "trust_level": "agent-produced",
   "parent_hashes": [],

@@ -2085,7 +2085,7 @@ class Signature(BaseModel):
     """
     key_id: str
     """
-    Идентификатор公開 ключа агента (например, agent:hermes-orchestrator:2026).
+    Идентификатор публичного ключа (например, owner-2026). Доверенным считается только ключ, запиненный в schemas/common/trusted-keys.json с совпадающим fingerprint.
     """
     value: str
     """
@@ -2119,7 +2119,7 @@ class SignedArtifact(BaseModel):
     """
     producer_agent_id: AgentId
     """
-    Агент, создавший артефакт и подпись.
+    Агент, создавший артефакт. Подписывает артефакт владелец ключа signature.key_id (может отличаться от продюсера) — ключ добавляется пользователем через `npm run init:signing`.
     """
     project_id: Annotated[
         str | None, Field(examples=['SAV_DEP_2026_01'], pattern='^[A-Z0-9_]+$')
@@ -2133,7 +2133,7 @@ class SignedArtifact(BaseModel):
     """
     content_hash: Annotated[str, Field(pattern='^sha256:[a-f0-9]{64}$')]
     """
-    SHA-256 от канонического JSON (RFC 8785) артефакта без полей signature и content_hash.
+    SHA-256 от канонического JSON всего конверта signed_artifact без полей signature и content_hash (схема подписи v2: артефакт, artifact_type, producer_agent_id, produced_at, trust_level, parent_hashes, project_id/schema_version при наличии).
     """
     signature: Signature
     trust_level: TrustLevel
