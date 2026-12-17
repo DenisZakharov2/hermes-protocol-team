@@ -25,10 +25,11 @@ describe('signed-artifact (v5.0.0 provenance)', () => {
     expect(computeContentHash(a)).toMatch(/^sha256:[a-f0-9]{64}$/);
   });
 
-  it('excludes signature and content_hash from the hash', () => {
+  it('excludes signature and content_hash from the hash (scheme v2: whole envelope)', () => {
     const artifact = { project_id: 'TEST', value: 42 };
     const signed = createSignedArtifact(artifact, 'research_output', 'hermes-orchestrator', keys.privateKey, 'test-key');
-    const hashWithoutSig = computeContentHash(signed.artifact);
+    // v2: hash covers the whole envelope minus signature/content_hash
+    const hashWithoutSig = computeContentHash(signed);
     expect(hashWithoutSig).toBe(signed.content_hash);
   });
 

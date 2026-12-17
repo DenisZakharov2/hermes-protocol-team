@@ -40,6 +40,8 @@
     "validate:mermaid": "node scripts/check-mermaid.mjs",
     "validate:md": "markdownlint-cli2 --config .markdownlint-cli2.jsonc \"README.md\" \"TECHNICAL_README.md\" \"Hermes_Protocol_Constitution.md\" \"docs/**/*.md\" \"skills/**/SKILL.md\" \".github/**/*.md\" \"!.github/CODE_OF_CONDUCT.md\" \"examples/README.md\" \"examples/*.example.md\" \"SECURITY.md\" \"CHANGELOG.md\"",
     "init:memory": "node scripts/init-memory.mjs",
+    "init:signing": "node scripts/init-signing.mjs",
+    "sign": "node scripts/sign-artifact.mjs",
     "sync:version": "node scripts/sync-version.mjs",
     "generate:docs": "node scripts/generate-docs.mjs",
     "generate:types": "node scripts/generate-types.mjs",

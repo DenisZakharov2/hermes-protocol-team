@@ -266,8 +266,8 @@
     },
     "signed-unknown-key.json": {
       "schema": "signed_artifact",
-      "expectedErrorPattern": "unknown key_id",
-      "description": "Подпись с неизвестным key_id — ключ не зарегистрирован"
+      "expectedErrorPattern": "unpinned key_id",
+      "description": "Подпись с key_id вне trusted-keys.json — ключ не запинен, доверия нет"
     },
     "flight-log-self-healing-missing-counter.json": {
       "schema": "flight_log",

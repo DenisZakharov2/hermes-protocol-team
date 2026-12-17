@@ -25,6 +25,7 @@ import {
   loadQualityWeights,
   loadSourceAllowlist,
   loadMandatoryPipeline,
+  loadTrustedKeys,
   assertQualityAxesMatchSchema,
 } from '../scripts/lib/validator-config.mjs';
 const REPO_ROOT = repoRoot;
@@ -56,6 +57,11 @@ const SOURCE_ALLOWLIST_PATH = path.join(schemasDir, 'common', 'source-allowlist.
 // Mandatory pipeline from schema
 const MANDATORY_PIPELINE = loadMandatoryPipeline(schemasDir);
 
+// Pinned signing keys (schemas/common/trusted-keys.json): подпись доверяется,
+// только если key_id запинен и fingerprint совпадает. Свой ключ пользователь
+// добавляет сам через `npm run init:signing` (подпись опциональна).
+const TRUSTED_KEYS = loadTrustedKeys(schemasDir);
+
 // Create invariant checks from shared library (SSRF-гейт source-url и
 // tolerantности/self-healing из policy-config живут внутри фабрики).
 const {
@@ -68,6 +74,7 @@ const {
   allowlistPath: SOURCE_ALLOWLIST_PATH,
   mandatoryPipeline: MANDATORY_PIPELINE,
   publicKeysDir: path.join(REPO_ROOT, 'memory', 'keys', 'public'),
+  trustedKeys: TRUSTED_KEYS,
 });
 
 // Override eval_request in invariantChecks to match bin's calling convention (3 args: data, validators, options)
@@ -329,21 +336,18 @@ function validateArtifact(data, schemaName, outputJson, options = {}) {
     }
   }
 
-  // Provenance: require_signed_artifacts policy flag (Constitution v5, §4)
+  // Provenance (Constitution v5, §4): if an artifact carries signature
+  // fields, verify it once (pinned keys only). For schema=signed_artifact
+  // the dispatch above already ran the invariant — don't double-report.
+  // `require_signed_artifacts` in policy-config additionally makes the
+  // signed_artifact schema itself mandatory upstream (composition choice
+  // of the user; presence is enforced by that schema's required fields).
   if (
-    POLICY_CONFIG.security?.require_signed_artifacts === true &&
-    data.content_hash &&
-    data.signature &&
-    typeof data.signature === 'object'
+    schemaName !== 'signed_artifact' &&
+    data &&
+    typeof data === 'object' &&
+    (data.content_hash || data.signature)
   ) {
-    const signedErrors = invariantChecks.signed_artifact(data, checkOptions);
-    for (const err of signedErrors) {
-      invariantErrors.push(`signed_artifact: ${err}`);
-    }
-  }
-
-  // Provenance: automatic signed_artifact verification when data carries signature fields.
-  if (data.content_hash && data.signature && typeof data.signature === 'object') {
     const signedErrors = invariantChecks.signed_artifact(data, checkOptions);
     for (const err of signedErrors) {
       invariantErrors.push(`signed_artifact: ${err}`);
