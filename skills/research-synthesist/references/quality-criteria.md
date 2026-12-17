@@ -1,6 +1,6 @@
 # Quality Criteria for research-synthesist Artifacts
 
-**Версия:** 5.5.1  
+**Версия:** 5.6.0  
 **Для использования агентом:** `quality-evaluator`
 
 ## Чек-лист (дополнение к стандартным 5 осям)

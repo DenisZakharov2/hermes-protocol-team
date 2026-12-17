@@ -30,7 +30,7 @@ const examplesDir = 'examples';
 const skillsDir = 'skills';
 
 // Current schema version (from package.json)
-const VERSION = '5.5.0';
+const VERSION = '5.6.0';
 
 const definitions = JSON.parse(
   fs.readFileSync(path.join(schemasDir, 'common', 'definitions.schema.json'), 'utf8')

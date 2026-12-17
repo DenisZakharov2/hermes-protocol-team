@@ -35,5 +35,5 @@
     "rpo_minutes": 5,
     "rto_minutes": 30
   },
-  "schema_version": "5.5.0"
+  "schema_version": "5.6.0"
 }

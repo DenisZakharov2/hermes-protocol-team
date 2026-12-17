@@ -38,5 +38,5 @@
   "project_aar": {
     "ref": "project_aar.json"
   },
-  "schema_version": "5.5.0"
+  "schema_version": "5.6.0"
 }

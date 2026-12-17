@@ -33,5 +33,5 @@
   "contract_disclaimers_required": [
     "Согласие на обработку ПДн по 152-ФЗ отдельным чекбоксом (действующая редакция)."
   ],
-  "schema_version": "5.5.0"
+  "schema_version": "5.6.0"
 }

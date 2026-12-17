@@ -1,7 +1,7 @@
 ---
 name: quality-evaluator
 description: "Автономный агент-критик и контролёр качества артефактов"
-version: 5.5.1
+version: 5.6.0
 ---
 
 # Quality Evaluator & Critic Agent skill (quality-evaluator)

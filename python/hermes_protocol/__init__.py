@@ -13,14 +13,14 @@ Contains all 28 contract schemas + 27 common definitions for:
 - Document synthesis & rendering
 - Quality evaluation & audit
 
-Version: 5.5.1
+Version: 5.6.0
 Source: https://github.com/DenisZakharov2/hermes-protocol-team
 """
 
 # Re-export all models for convenient imports
 from .models import *
 
-__version__ = "5.5.1"
+__version__ = "5.6.0"
 __all__ = [
     "HermesBase",
     "SchemaVersion",
