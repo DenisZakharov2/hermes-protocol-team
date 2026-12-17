@@ -4,17 +4,17 @@
 
 ### Features
 
-* **signing:** item-4 opt-in signing — envelope hash, key pinning, user tools ([72fe87b](https://github.com/DenisZakharov2/hermes-protocol-team/commit/72fe87b9bb6c8b0ba46b1f431d6f706c4783ed0a))
+- **signing:** item-4 opt-in signing — envelope hash, key pinning, user tools ([72fe87b](https://github.com/DenisZakharov2/hermes-protocol-team/commit/72fe87b9bb6c8b0ba46b1f431d6f706c4783ed0a))
 
 ### Bug Fixes
 
-* **docs:** item-8 hygiene — counters, honest validation claims, deps, audit, node pin ([3f53d5b](https://github.com/DenisZakharov2/hermes-protocol-team/commit/3f53d5b551271b5b3166cac3410f5fe5069a7d03))
-* **generators:** escape backslash before pipe in python README table (CodeQL incomplete-string-escaping) ([18fe582](https://github.com/DenisZakharov2/hermes-protocol-team/commit/18fe5827dbbb8f376d25b180ab027d427638ea7b))
-* **generators:** item-5 validity — scan all 28 schemas, valid GraphQL/OpenAPI/Python artifacts ([c5e2e18](https://github.com/DenisZakharov2/hermes-protocol-team/commit/c5e2e189cac2f0a6c879dcbdbd2c9a862642e6ad))
-* **sanitizer:** loop tag-strip to fixpoint (CodeQL incomplete-multi-character-sanitization) ([28c0b3e](https://github.com/DenisZakharov2/hermes-protocol-team/commit/28c0b3e59efbd75054e3e9e5fa226799acdc77d3))
-* **security:** item-7 hardening — unified SSRF gate, fail-closed loader, sanitizer/detector/simulator ([40bc60d](https://github.com/DenisZakharov2/hermes-protocol-team/commit/40bc60df52e7a2808ea5ee9ec281cf5813526fd2)), references [#58](https://github.com/DenisZakharov2/hermes-protocol-team/issues/58)
-* **validate:** legal_contour freshness is warning-only for repo content ([ca2c98d](https://github.com/DenisZakharov2/hermes-protocol-team/commit/ca2c98d72fdfe019fd303ba233419f843cb66704))
-* **validators:** item-6 parity — shared invariants/config libs for bin and scripts ([002aabc](https://github.com/DenisZakharov2/hermes-protocol-team/commit/002aabc860f496f38e3a342a76799d97a31ecde3))
+- **docs:** item-8 hygiene — counters, honest validation claims, deps, audit, node pin ([3f53d5b](https://github.com/DenisZakharov2/hermes-protocol-team/commit/3f53d5b551271b5b3166cac3410f5fe5069a7d03))
+- **generators:** escape backslash before pipe in python README table (CodeQL incomplete-string-escaping) ([18fe582](https://github.com/DenisZakharov2/hermes-protocol-team/commit/18fe5827dbbb8f376d25b180ab027d427638ea7b))
+- **generators:** item-5 validity — scan all 28 schemas, valid GraphQL/OpenAPI/Python artifacts ([c5e2e18](https://github.com/DenisZakharov2/hermes-protocol-team/commit/c5e2e189cac2f0a6c879dcbdbd2c9a862642e6ad))
+- **sanitizer:** loop tag-strip to fixpoint (CodeQL incomplete-multi-character-sanitization) ([28c0b3e](https://github.com/DenisZakharov2/hermes-protocol-team/commit/28c0b3e59efbd75054e3e9e5fa226799acdc77d3))
+- **security:** item-7 hardening — unified SSRF gate, fail-closed loader, sanitizer/detector/simulator ([40bc60d](https://github.com/DenisZakharov2/hermes-protocol-team/commit/40bc60df52e7a2808ea5ee9ec281cf5813526fd2)), references [#58](https://github.com/DenisZakharov2/hermes-protocol-team/issues/58)
+- **validate:** legal_contour freshness is warning-only for repo content ([ca2c98d](https://github.com/DenisZakharov2/hermes-protocol-team/commit/ca2c98d72fdfe019fd303ba233419f843cb66704))
+- **validators:** item-6 parity — shared invariants/config libs for bin and scripts ([002aabc](https://github.com/DenisZakharov2/hermes-protocol-team/commit/002aabc860f496f38e3a342a76799d97a31ecde3))
 
 ## [5.6.0](https://github.com/DenisZakharov2/hermes-protocol-team/compare/v5.5.1...v5.6.0) (2026-12-17)
 
