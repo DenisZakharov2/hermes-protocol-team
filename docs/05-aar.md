@@ -1,7 +1,7 @@
 # Постпроектная рефлексия (After Action Review — AAR) Hermes Protocol
 
 > Источник: Раздел VI Конституции Hermes Protocol.  
-> Версия: 5.6.0.
+> Версия: 5.7.0.
 
 ## 1. Назначение
 
