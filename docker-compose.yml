@@ -6,11 +6,8 @@ services:
       # Только локальный доступ: OTLP-коллектор и Jaeger UI не светим в LAN
       - "127.0.0.1:4318:4318"
       - "127.0.0.1:16686:16686"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:14269/api/services"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    # jaegertracing/all-in-one:1.58 — минимальный образ без curl/wget;
+    # порт 14269 используется для readiness при внешнем опросе.
   hermes-validate:
     build: .
     container_name: hermes-protocol-validate
@@ -24,10 +21,10 @@ services:
       - OTEL_SERVICE_NAME=hermes-protocol-team
       - OTEL_TRACES_EXPORTER=otlp
       - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://otel-collector:4318/v1/traces
-    command: ["node", "bin/hermes-validate.mjs", "--schema", "execution_plan"]
+    command: ["node", "bin/hermes-validate.mjs", "--self-test"]
     depends_on:
       otel-collector:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "bin/hermes-validate.mjs", "--help"]
       interval: 30s

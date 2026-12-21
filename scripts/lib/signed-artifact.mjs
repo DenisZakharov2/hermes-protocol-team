@@ -99,7 +99,7 @@ export function fingerprintPublicKey(publicKey) {
  *   publicKeys map itself is the trust set (library/test usage).
  * @returns {{valid: boolean, errors: string[], trust_level: string}}
  */
-export function verifySignedArtifact(signed, publicKeys = new Map(), trustedKeys = undefined) {
+export function verifySignedArtifact(signed, publicKeys = new Map(), trustedKeys = undefined, options = {}) {
   const errors = [];
 
   if (!signed || typeof signed !== 'object' || Array.isArray(signed)) {
@@ -141,24 +141,31 @@ export function verifySignedArtifact(signed, publicKeys = new Map(), trustedKeys
     } else if (!publicKey) {
       errors.push(`unknown key_id: ${key_id}`);
     } else {
-      try {
-        const signatureBuffer = Buffer.from(value, 'base64url');
-        const data = Buffer.from(signed.content_hash);
+      const allowedAlgorithms = Array.isArray(options.allowedAlgorithms) && options.allowedAlgorithms.length > 0
+        ? options.allowedAlgorithms
+        : ['ed25519', 'ecdsa-p256-sha256'];
+      if (!allowedAlgorithms.includes(algorithm)) {
+        errors.push(`unsupported algorithm: ${algorithm} (allowed: ${allowedAlgorithms.join(', ')})`);
+      } else {
+        try {
+          const signatureBuffer = Buffer.from(value, 'base64url');
+          const data = Buffer.from(signed.content_hash);
 
-        let verified = false;
-        if (algorithm === 'ed25519') {
-          verified = crypto.verify(null, data, publicKey, signatureBuffer);
-        } else if (algorithm === 'ecdsa-p256-sha256') {
-          verified = crypto.verify('sha256', data, publicKey, signatureBuffer);
-        } else {
-          errors.push(`unsupported algorithm: ${algorithm}`);
-        }
+          let verified = false;
+          if (algorithm === 'ed25519') {
+            verified = crypto.verify(null, data, publicKey, signatureBuffer);
+          } else if (algorithm === 'ecdsa-p256-sha256') {
+            verified = crypto.verify('sha256', data, publicKey, signatureBuffer);
+          } else {
+            errors.push(`unsupported algorithm: ${algorithm}`);
+          }
 
-        if (!verified && !errors.some((e) => e.includes('unsupported algorithm'))) {
-          errors.push('signature verification failed');
+          if (!verified && !errors.some((e) => e.includes('unsupported algorithm'))) {
+            errors.push('signature verification failed');
+          }
+        } catch (err) {
+          errors.push(`signature verification error: ${err.message}`);
         }
-      } catch (err) {
-        errors.push(`signature verification error: ${err.message}`);
       }
     }
   } else if (signed.signature) {

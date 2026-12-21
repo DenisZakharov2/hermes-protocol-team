@@ -32,17 +32,10 @@ const REPO_ROOT = repoRoot;
 const schemasDir = path.join(REPO_ROOT, 'schemas');
 const examplesDir = path.join(REPO_ROOT, 'examples');
 
-const QUALITY_WEIGHT_KEYS = [
-  'accuracy_and_grounding',
-  'security',
-  'cross_artifact_consistency',
-  'structural_completeness',
-  'practical_executability',
-];
-
 // Policy config from schemas/common/policy-config.json (Constitution v5, §4).
 // require_signed_artifacts по умолчанию выключен — проверка подписи не ломает CI без ключей.
 const POLICY_CONFIG = loadPolicyConfig(schemasDir);
+const QUALITY_WEIGHT_KEYS = POLICY_CONFIG.quality.axes;
 
 // Load quality weights (Constitution v5, §4).
 const QUALITY_WEIGHTS = loadQualityWeights(schemasDir, QUALITY_WEIGHT_KEYS);
@@ -63,7 +56,11 @@ const MANDATORY_PIPELINE = loadMandatoryPipeline(schemasDir);
 const TRUSTED_KEYS = loadTrustedKeys(schemasDir);
 
 // Create invariant checks from shared library (SSRF-гейт source-url и
-// tolerantности/self-healing из policy-config живут внутри фабрики).
+// допуски/self-healing из policy-config живут внутри фабрики).
+const publicKeysDir = path.resolve(
+  REPO_ROOT,
+  POLICY_CONFIG.security?.public_keys_path || path.join('memory', 'keys', 'public')
+);
 const {
   invariantChecks: sharedInvariantChecks,
   evalRequestInvariantErrors,
@@ -73,7 +70,7 @@ const {
   sourceAllowlist: SOURCE_ALLOWLIST,
   allowlistPath: SOURCE_ALLOWLIST_PATH,
   mandatoryPipeline: MANDATORY_PIPELINE,
-  publicKeysDir: path.join(REPO_ROOT, 'memory', 'keys', 'public'),
+  publicKeysDir,
   trustedKeys: TRUSTED_KEYS,
 });
 
@@ -197,8 +194,9 @@ Usage:
 
 Options:
   --schema <type>    Schema type (e.g., execution_plan, research_output, product_strategy, ...)
-                     If omitted, inferred from file name or project_id in JSON
+                     If omitted, inferred from file name
   --json             Output machine-readable JSON result
+  --freshness-mode   Override legal_contour staleness mode (warn/error)
   --self-test        Run internal self-test (validates all examples + fixtures)
   --help, -h         Show this help
 
@@ -219,13 +217,28 @@ Examples:
 `);
 }
 
+const EXAMPLE_VARIANT_SUFFIX = /\.(with_contour|legal_contour_actualization)$/;
+const REFERENCE_ONLY_EXAMPLES = new Set([
+  'legal_contour_snapshot.example.json',
+  'execution_plan.with_contour.example.json',
+  'product_strategy.with_contour.example.json',
+  'research_output.legal_contour_actualization.example.json',
+  'research_task.legal_contour_actualization.example.json',
+]);
+
 function inferSchemaFromFilename(filename) {
   const base = path.basename(filename, '.json');
   if (base.endsWith('.example')) {
+    const candidate = base.replace('.example', '').replace(EXAMPLE_VARIANT_SUFFIX, '');
+    if (validators.has(candidate)) {
+      return candidate;
+    }
     return base.replace('.example', '');
   }
-  for (const schemaName of validators.keys()) {
-    if (base.includes(schemaName) || base === schemaName) {
+  // Prefer longest matching schema name to avoid prefix collisions
+  const sortedNames = Array.from(validators.keys()).sort((a, b) => b.length - a.length);
+  for (const schemaName of sortedNames) {
+    if (base === schemaName || base.includes(schemaName)) {
       return schemaName;
     }
   }
@@ -319,6 +332,10 @@ function validateArtifact(data, schemaName, outputJson, options = {}) {
         invariantErrors = check(data, orchestrationOutput, checkOptions);
         break;
       case 'flight_log':
+      case 'legal_compliance_report':
+      case 'product_strategy':
+      case 'project_aar':
+      case 'regulatory_checklist':
         invariantErrors = check(data, validators, orchestrationOutput, checkOptions);
         break;
       case 'eval_request':
@@ -342,15 +359,17 @@ function validateArtifact(data, schemaName, outputJson, options = {}) {
   // `require_signed_artifacts` in policy-config additionally makes the
   // signed_artifact schema itself mandatory upstream (composition choice
   // of the user; presence is enforced by that schema's required fields).
-  if (
-    schemaName !== 'signed_artifact' &&
-    data &&
-    typeof data === 'object' &&
-    (data.content_hash || data.signature)
-  ) {
-    const signedErrors = invariantChecks.signed_artifact(data, checkOptions);
-    for (const err of signedErrors) {
-      invariantErrors.push(`signed_artifact: ${err}`);
+  if (schemaName !== 'signed_artifact' && data && typeof data === 'object') {
+    const hasSignatureFields = Boolean(data.content_hash || data.signature);
+    if (hasSignatureFields) {
+      const signedErrors = invariantChecks.signed_artifact(data, checkOptions);
+      for (const err of signedErrors) {
+        invariantErrors.push(`signed_artifact: ${err}`);
+      }
+    } else if (POLICY_CONFIG.security?.require_signed_artifacts === true) {
+      invariantErrors.push(
+        'signed_artifact: policy-config security.require_signed_artifacts is enabled, but artifact is not wrapped/signed'
+      );
     }
   }
 
@@ -376,11 +395,19 @@ async function runSelfTest() {
   console.log('🔬 Running self-test...');
   let failed = 0;
 
-  // Test all examples
+  // Test all examples (matching scripts/validate-json.mjs semantics)
   for (const example of exampleFiles) {
-    const base = example.replace('.example.json', '');
+    if (REFERENCE_ONLY_EXAMPLES.has(example)) {
+      console.warn(`⚠️  REFERENCE-ONLY ${example} (no contract schema by design)`);
+      continue;
+    }
+    const base = example.replace('.example.json', '').replace(EXAMPLE_VARIANT_SUFFIX, '');
     const validate = validators.get(base);
-    if (!validate) continue;
+    if (!validate) {
+      console.error(`❌ Example has no matching schema: ${example} (base: "${base}")`);
+      failed++;
+      continue;
+    }
 
     const examplePath = path.join(examplesDir, example);
     const data = JSON.parse(fs.readFileSync(examplePath, 'utf8'));
@@ -390,46 +417,56 @@ async function runSelfTest() {
       console.warn(`⚠️  STALE LEGAL CONTOUR ${example}: ${warning} (warning only for repo examples)`);
     }
     if (!result.ok) {
-      console.error(`❌ Example failed: ${example} (${result.phase})`);
+      console.error(`❌ Example failed: ${example} (${result.phase}): ${result.errors.join('; ')}`);
       failed++;
     } else {
       console.log(`✅ ${example}`);
     }
   }
 
-  // Test negative fixtures
+  // Test negative fixtures using tests/fixtures/invalid/manifest.json
   const invalidDir = path.join(REPO_ROOT, 'tests', 'fixtures', 'invalid');
-  if (fs.existsSync(invalidDir)) {
+  const manifestPath = path.join(invalidDir, 'manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const fixtureMap = manifest.fixtures ?? {};
     const fixtures = fs.readdirSync(invalidDir)
       .filter((f) => f.endsWith('.json') && f !== 'manifest.json')
       .sort();
 
     for (const fixture of fixtures) {
+      const entry = fixtureMap[fixture];
+      if (!entry || typeof entry.schema !== 'string') {
+        console.error(`❌ Negative fixture missing from manifest.json: ${fixture}`);
+        failed++;
+        continue;
+      }
+
       const fixturePath = path.join(invalidDir, fixture);
       const data = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+      const result = validateArtifact(data, entry.schema, true, { freshnessMode: 'warn' });
 
-      // Try to find matching schema - we'll try a few common ones
-      let validated = false;
-      for (const schemaName of ['execution_plan', 'research_output', 'product_strategy', 'legal_compliance_report', 'evaluation_report', 'orchestration_output', 'eval_request', 'flight_log', 'project_aar', 'business_requirements']) {
-        const validate = validators.get(schemaName);
-        if (!validate) continue;
+      if (result.ok) {
+        console.error(`❌ Negative fixture should have been rejected (${entry.schema}): ${fixture}`);
+        failed++;
+        continue;
+      }
 
-        const schemaValid = validate(data);
-        const check = invariantChecks[schemaName];
-        const invariantErrors = check ? check(data, validators) : [];
-
-        if (!schemaValid || invariantErrors.length > 0) {
-          validated = true;
-          break;
+      const expectedPattern = result.phase === 'schema' && entry.expectedSchemaErrorPattern
+        ? entry.expectedSchemaErrorPattern
+        : entry.expectedErrorPattern;
+      if (expectedPattern) {
+        const re = new RegExp(expectedPattern);
+        if (!result.errors.some((err) => re.test(err))) {
+          console.error(
+            `❌ Negative fixture ${fixture} (${entry.schema}) rejected with unexpected error: ` +
+            `expected /${expectedPattern}/, got [${result.errors.join('; ')}]`
+          );
+          failed++;
+          continue;
         }
       }
-
-      if (!validated) {
-        console.error(`❌ Negative fixture should have been rejected: ${fixture}`);
-        failed++;
-      } else {
-        console.log(`✅ ${fixture} (correctly rejected)`);
-      }
+      console.log(`✅ ${fixture} (correctly rejected by ${entry.schema}/${result.phase})`);
     }
   }
 
@@ -459,6 +496,7 @@ async function main() {
   // дубли и неизвестные флаги — usage error (exit 3), а не молчаливый fallback.
   let jsonOutput = false;
   let schemaName = null;
+  let freshnessMode = null;
   const positionals = [];
   const usageError = (message) => {
     if (jsonOutput) {
@@ -483,6 +521,18 @@ async function main() {
       if (schemaName !== null) usageError('duplicate --schema option');
       schemaName = arg.slice('--schema='.length);
       if (!schemaName) usageError('--schema= requires a non-empty value');
+    } else if (arg === '--freshness-mode') {
+      if (freshnessMode !== null) usageError('duplicate --freshness-mode option');
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('--')) usageError('--freshness-mode requires a value');
+      if (next !== 'warn' && next !== 'error') usageError('--freshness-mode must be "warn" or "error"');
+      freshnessMode = next;
+      i += 1;
+    } else if (arg.startsWith('--freshness-mode=')) {
+      if (freshnessMode !== null) usageError('duplicate --freshness-mode option');
+      const val = arg.slice('--freshness-mode='.length);
+      if (val !== 'warn' && val !== 'error') usageError('--freshness-mode= must be "warn" or "error"');
+      freshnessMode = val;
     } else if (arg === '--') {
       positionals.push(...args.slice(i + 1));
       break;
@@ -510,15 +560,9 @@ async function main() {
     process.exit(4);
   }
 
-  // Infer schema if not provided
-  if (!schemaName) {
-    if (filePath !== '-') {
-      schemaName = inferSchemaFromFilename(filePath);
-    }
-    if (!schemaName && data.project_id) {
-      // Try to find example with same project_id to infer schema
-      // This is a fallback - in practice --schema should be provided for stdin
-    }
+  // Infer schema from filename if not provided explicitly
+  if (!schemaName && filePath !== '-') {
+    schemaName = inferSchemaFromFilename(filePath);
   }
 
   if (!schemaName) {
@@ -531,7 +575,8 @@ async function main() {
     process.exit(3);
   }
 
-  const result = validateArtifact(data, schemaName, jsonOutput, { freshnessMode: freshnessModeForPath(filePath) });
+  const effectiveFreshnessMode = freshnessMode ?? freshnessModeForPath(filePath);
+  const result = validateArtifact(data, schemaName, jsonOutput, { freshnessMode: effectiveFreshnessMode });
   if (jsonOutput) {
     console.log(JSON.stringify(result));
   }

@@ -121,16 +121,18 @@ export function assertSafeOutputDir(requestedOutputDir, { repoRoot }) {
   // Проверяем зоны и защищённые корни по пути с раскрытыми симлинками.
   // realpath для tmp: на macOS os.tmpdir() может быть симлинком (/var → /private/var).
   const tmpRoot = safeRealpath(os.tmpdir());
+  const resolvedRepoRoot = safeRealpath(repoRoot);
+  const resolvedOutputDir = realpathThroughAncestors(outputDir);
   const protectedRoots = [
     path.parse(outputDir).root,
     safeRealpath(os.homedir()),
     safeRealpath(process.cwd()),
-    safeRealpath(repoRoot),
+    resolvedRepoRoot,
   ];
 
   const violation = findOutputDirViolation({
-    outputDir: realpathThroughAncestors(outputDir),
-    repoRoot: safeRealpath(repoRoot),
+    outputDir: resolvedOutputDir,
+    repoRoot: resolvedRepoRoot,
     tmpRoot,
     protectedRoots,
   });
@@ -138,5 +140,5 @@ export function assertSafeOutputDir(requestedOutputDir, { repoRoot }) {
     throw new Error(`refusing to use "${outputDir}" as --output-dir: ${violation} (protected directory)`);
   }
 
-  return realpathThroughAncestors(outputDir);
+  return resolvedOutputDir;
 }

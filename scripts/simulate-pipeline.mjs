@@ -425,7 +425,7 @@ async function validateArtifact(artifact, schemaName) {
     const validatorPath = path.join(REPO_ROOT, 'bin/hermes-validate.mjs');
     const result = execFileSync(
       'node',
-      [validatorPath, tmpFile, '--schema', schemaName, '--json'],
+      [validatorPath, tmpFile, '--schema', schemaName, '--json', '--freshness-mode', 'warn'],
       { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30000 }
     );
     return JSON.parse(result);
@@ -458,7 +458,12 @@ async function simulatePipeline(executionRequest, options = {}) {
     outputDir: requestedOutputDir = path.join(REPO_ROOT, 'sim-output'),
     useMockWorkers = true,
     jsonOutput = false,
+    allowInjectionInSim = false,
   } = options;
+  const logInfo = (...args) => {
+    if (jsonOutput) console.error(...args);
+    else console.log(...args);
+  };
 
   const projectId = executionRequest.project_id || 'SIM_PROJECT';
   // project_id идёт в путь cases/{projectId}/... — только протоколный паттерн.
@@ -477,15 +482,30 @@ async function simulatePipeline(executionRequest, options = {}) {
   }
   fs.mkdirSync(outputDir, { recursive: true });
 
+  const promptDetection = detectPromptInjection(executionRequest.user_prompt || 'Simulated execution request');
   const flightLog = {
     project_id: projectId,
     agent_id: 'hermes-orchestrator',
     // Нормализация детектором, а не сырой user_prompt (handoff п.7):
     // поле называется sanitized_user_prompt, значит значение обязано быть
     // результатом detectPromptInjection().normalized.
-    sanitized_user_prompt: detectPromptInjection(executionRequest.user_prompt || 'Simulated execution request').normalized,
+    sanitized_user_prompt: promptDetection.normalized,
     entries: [],
   };
+
+  if (promptDetection.injectionDetected) {
+    flightLog.entries.push(createFlightLogEntry(
+      'ERROR',
+      'PLAN_APPROVAL',
+      'BLOCKED',
+      `Prompt injection detected in user_prompt: ${promptDetection.appliedRules.join(', ')}`,
+      { artifacts: ['execution_request'] }
+    ));
+    writeArtifact(flightLog, 'flight_log.json', outputDir, projectId);
+    if (!allowInjectionInSim) {
+      throw new Error(`Prompt injection detected in user_prompt (${promptDetection.appliedRules.join(', ')})`);
+    }
+  }
 
   const stageResults = {};
   let selfHealingAttempts = 0;
@@ -498,8 +518,8 @@ async function simulatePipeline(executionRequest, options = {}) {
     totalTokens: 0,
   };
 
-  console.log(`🚀 Starting pipeline simulation for project: ${projectId}`);
-  console.log(`📁 Output directory: ${outputDir}`);
+  logInfo(`🚀 Starting pipeline simulation for project: ${projectId}`);
+  logInfo(`📁 Output directory: ${outputDir}`);
 
   // OpenTelemetry tracer (no-op if OTEL not configured/installed)
   const tracer = initTracer();
@@ -513,7 +533,7 @@ async function simulatePipeline(executionRequest, options = {}) {
     const stageCode = pipe.stage_code;
     const config = STAGE_CONFIG[stageCode];
 
-    console.log(`\n📋 Stage ${i + 1}/11: ${stageCode} (agent: ${config.agent})`);
+    logInfo(`\n📋 Stage ${i + 1}/11: ${stageCode} (agent: ${config.agent})`);
 
     // PHASE_START entry
     const stageStartTime = Date.now();
@@ -550,7 +570,7 @@ async function simulatePipeline(executionRequest, options = {}) {
       ));
 
       if (!validationResult.ok) {
-        console.log(`  ❌ Schema validation failed: ${validationResult.errors?.join(', ')}`);
+        logInfo(`  ❌ Schema validation failed: ${validationResult.errors?.join(', ')}`);
         flightLog.entries.push(createFlightLogEntry(
           'ERROR',
           stageCode,
@@ -576,7 +596,7 @@ async function simulatePipeline(executionRequest, options = {}) {
           'OK',
           `Human approval: APPROVED for ${stageCode}`
         ));
-        console.log(`  ✅ HITL: ${stageCode} APPROVED (simulated)`);
+        logInfo(`  ✅ HITL: ${stageCode} APPROVED (simulated)`);
       }
 
       // PHASE_END entry
@@ -597,7 +617,7 @@ async function simulatePipeline(executionRequest, options = {}) {
       ));
 
       stageResults[stageCode] = { artifact, artifactName, ok: true };
-      console.log(`  ✅ ${stageCode} completed (${stageDuration}ms)`);
+      logInfo(`  ✅ ${stageCode} completed (${stageDuration}ms)`);
 
     } catch (error) {
       endPipelineSpan(span, 'FAILED');
@@ -607,7 +627,7 @@ async function simulatePipeline(executionRequest, options = {}) {
         'ERROR',
         `Phase failed: ${error.message}`
       ));
-      console.log(`  ❌ ${stageCode} failed: ${error.message}`);
+      logInfo(`  ❌ ${stageCode} failed: ${error.message}`);
 
       // Simulate self-healing attempt
       if (selfHealingAttempts < 3) {
@@ -619,7 +639,7 @@ async function simulatePipeline(executionRequest, options = {}) {
           `Self-healing attempt ${selfHealingAttempts} for ${stageCode}`,
           { self_healing_attempt: selfHealingAttempts }
         ));
-        console.log(`  🔧 Self-healing attempt ${selfHealingAttempts}`);
+        logInfo(`  🔧 Self-healing attempt ${selfHealingAttempts}`);
 
         // Retry once
         i--; // Will retry same stage
@@ -730,13 +750,13 @@ async function simulatePipeline(executionRequest, options = {}) {
   writeArtifact(executionMetrics, 'execution_metrics.json', outputDir, projectId);
 
   await otelShutdown();
-  console.log('\n✅ Pipeline simulation completed successfully!');
-  console.log(`📊 Metrics:`);
-  console.log(`   Total duration: ${(metricsTracker.totalDuration / 1000).toFixed(1)}s`);
-  console.log(`   Total tokens: ${metricsTracker.totalTokens.toLocaleString()}`);
-  console.log(`   Estimated cost: $${metrics.estimated_cost_usd.toFixed(4)}`);
-  console.log(`   Self-healing cycles: ${selfHealingAttempts}`);
-  console.log(`   First-time-right rate: ${(metrics.first_time_right_rate * 100).toFixed(0)}%`);
+  logInfo('\n✅ Pipeline simulation completed successfully!');
+  logInfo(`📊 Metrics:`);
+  logInfo(`   Total duration: ${(metricsTracker.totalDuration / 1000).toFixed(1)}s`);
+  logInfo(`   Total tokens: ${metricsTracker.totalTokens.toLocaleString()}`);
+  logInfo(`   Estimated cost: $${metrics.estimated_cost_usd.toFixed(4)}`);
+  logInfo(`   Self-healing cycles: ${selfHealingAttempts}`);
+  logInfo(`   First-time-right rate: ${(metrics.first_time_right_rate * 100).toFixed(0)}%`);
 
   if (jsonOutput) {
     return { ok: true, outputDir, flightLog: flightLogPath, orchestrationOutput, metrics };
@@ -830,6 +850,7 @@ async function main() {
 
   const jsonOutput = args.includes('--json');
   const useMockWorkers = !args.includes('--no-mock-workers');
+  const allowInjectionInSim = args.includes('--allow-injection-in-sim');
 
   const outputDirIndex = args.indexOf('--output-dir');
   const outputDir = outputDirIndex !== -1 ? args[outputDirIndex + 1] : path.join(REPO_ROOT, 'sim-output');
@@ -839,6 +860,7 @@ async function main() {
     if (arg === '--json') return false;
     if (arg === '--mock-workers') return false;
     if (arg === '--no-mock-workers') return false;
+    if (arg === '--allow-injection-in-sim') return false;
     if (arg === '--output-dir') return false;
     if (index === outputDirIndex + 1) return false;
     return true;
@@ -868,7 +890,7 @@ async function main() {
   }
 
   try {
-    const result = await simulatePipeline(executionRequest, { outputDir, useMockWorkers, jsonOutput });
+    const result = await simulatePipeline(executionRequest, { outputDir, useMockWorkers, jsonOutput, allowInjectionInSim });
     if (jsonOutput) {
       console.log(JSON.stringify({ ok: true, exitCode: 0, ...result }));
     }

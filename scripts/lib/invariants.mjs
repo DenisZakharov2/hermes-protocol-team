@@ -53,11 +53,11 @@ export { isAllowedByList };
  * для пользователя: свой ключ добавляется через `npm run init:signing`).
  * Публичные ключи фабрика грузит из memory/keys/public/.
  */
-export function signedArtifactInvariantErrors(data, publicKeys, trustedKeys = undefined) {
+export function signedArtifactInvariantErrors(data, publicKeys, trustedKeys = undefined, options = {}) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return ['signed_artifact must be an object'];
   }
-  return verifySignedArtifact(data, publicKeys ?? new Map(), trustedKeys).errors;
+  return verifySignedArtifact(data, publicKeys ?? new Map(), trustedKeys, options).errors;
 }
 
 export function createInvariantChecks(deps) {
@@ -178,25 +178,30 @@ export function createInvariantChecks(deps) {
 
     // === MANDATORY PIPELINE INVARIANT ===
     // 1. All 11 codes present exactly once
-    const mandatoryCodes = MANDATORY_PIPELINE.map((p) => p.stage_code);
-    const presentCodes = stages.map((s) => s.stage_code);
-   
+    const mandatoryCodeSet = new Set(MANDATORY_PIPELINE.map((p) => p.stage_code));
+    const stageByCode = new Map();
+    for (const stage of stages) {
+      if (!stageByCode.has(stage.stage_code)) {
+        stageByCode.set(stage.stage_code, stage);
+      }
+    }
+
     // Check all mandatory codes are present
-    for (const code of mandatoryCodes) {
-      if (!presentCodes.includes(code)) {
+    for (const code of mandatoryCodeSet) {
+      if (!stageByCode.has(code)) {
         errors.push(`mandatory pipeline stage missing: ${code}`);
       }
     }
-   
+
     // Check no extra codes (exactly 11 stages)
     if (stages.length !== 11) {
       errors.push(`execution plan must have exactly 11 stages (mandatory pipeline), found ${stages.length}`);
     }
-   
+
     // Check no non-mandatory codes
-    for (const code of presentCodes) {
-      if (!mandatoryCodes.includes(code)) {
-        errors.push(`unknown stage_code in plan: ${code} (only mandatory pipeline stages allowed)`);
+    for (const stage of stages) {
+      if (!mandatoryCodeSet.has(stage.stage_code)) {
+        errors.push(`unknown stage_code in plan: ${stage.stage_code} (only mandatory pipeline stages allowed)`);
       }
     }
 
@@ -204,7 +209,7 @@ export function createInvariantChecks(deps) {
     for (let i = 0; i < MANDATORY_PIPELINE.length; i++) {
       const expectedCode = MANDATORY_PIPELINE[i].stage_code;
       const expectedStageId = i + 1;
-      const stage = stages.find((s) => s.stage_code === expectedCode);
+      const stage = stageByCode.get(expectedCode);
       if (stage && stage.stage_id !== expectedStageId) {
         errors.push(`${expectedCode} must have stage_id ${expectedStageId} (fixed pipeline order)`);
       }
@@ -213,7 +218,7 @@ export function createInvariantChecks(deps) {
     // 3. Флаги approval_required должны точно совпадать с нормативным пайплайном:
     //    true только у PLAN_APPROVAL и FINAL_GATE, false у остальных этапов.
     for (const pipe of MANDATORY_PIPELINE) {
-      const stage = stages.find((s) => s.stage_code === pipe.stage_code);
+      const stage = stageByCode.get(pipe.stage_code);
       if (stage && stage.approval_required !== pipe.approval_required) {
         errors.push(
           `${pipe.stage_code} must have approval_required: ${pipe.approval_required} (mandatory pipeline)`
@@ -223,7 +228,7 @@ export function createInvariantChecks(deps) {
 
     // 4. Minimal depends_on edges
     for (const pipe of MANDATORY_PIPELINE) {
-      const stage = stages.find((s) => s.stage_code === pipe.stage_code);
+      const stage = stageByCode.get(pipe.stage_code);
       if (!stage) continue; // Already reported as missing
      
       // Check that all minimal dependencies are present
@@ -710,8 +715,11 @@ export function createInvariantChecks(deps) {
     const lastCounterByPhase = new Map();
     const pendingEscalations = [];
 
-    // Max attempts from policy config (3 by default) - moved outside loop
-    const maxAttempts = POLICY_CONFIG.limits.self_healing_max_attempts;
+    // Max attempts from policy config per event type (3 by default)
+    const maxAttemptsByEvent = {
+      SELF_HEALING: POLICY_CONFIG.limits.self_healing_max_attempts,
+      LEGAL_CHECKIN: POLICY_CONFIG.limits.legal_checkin_max_iterations ?? POLICY_CONFIG.limits.self_healing_max_attempts,
+    };
 
     for (const entry of entries) {
       const eventType = entry?.event_type;
@@ -742,15 +750,16 @@ export function createInvariantChecks(deps) {
       }
       lastCounterByPhase.set(counterKey, counter);
 
-      // Третья неудачная попытка/итерация требует эскалации: последующего ERROR/BLOCKED
-      // в той же phase или execution_status = ESCALATED у orchestration_output.
+      // Последняя допустимая неудачная попытка/итерация требует эскалации:
+      // последующего ERROR/BLOCKED в той же phase или execution_status = ESCALATED.
+      const maxAttempts = maxAttemptsByEvent[eventType];
       if (counter === maxAttempts && (entry.status === 'ERROR' || entry.status === 'BLOCKED')) {
-        pendingEscalations.push({ counterField, phase });
+        pendingEscalations.push({ counterField, phase, maxAttempts });
       }
     }
 
     if (orchestrationOutput?.execution_status !== 'ESCALATED') {
-      for (const { counterField } of pendingEscalations) {
+      for (const { counterField, maxAttempts } of pendingEscalations) {
         errors.push(`${counterField} ${maxAttempts} failed without escalation`);
       }
     }
@@ -875,7 +884,12 @@ export function createInvariantChecks(deps) {
     project_aar: projectAarInvariantErrors,
     regulatory_checklist: regulatoryChecklistInvariantErrors,
     flight_log: flightLogInvariantErrors,
-    signed_artifact: (data, options = {}) => signedArtifactInvariantErrors(data, PUBLIC_KEYS, TRUSTED_KEYS),
+    signed_artifact: (data, options = {}) => signedArtifactInvariantErrors(
+      data,
+      PUBLIC_KEYS,
+      TRUSTED_KEYS,
+      { allowedAlgorithms: POLICY_CONFIG.security?.allowed_signature_algorithms, ...options }
+    ),
     agent_manifest: agentManifestInvariantErrors,
   };
 

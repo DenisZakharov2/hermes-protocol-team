@@ -15,8 +15,11 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
 
 // Версия трейсера — из package.json, а не захардкоженная копия.
 const PROTOCOL_VERSION = (() => {
@@ -66,7 +69,13 @@ export function initTracer(options = {}) {
     instrumentations: [getNodeAutoInstrumentations()],
   });
 
-  sdk.start();
+  try {
+    sdk.start();
+  } catch {
+    console.warn('[otel-spans] OpenTelemetry SDK failed to start (no collector reachable) — spans are no-op.');
+    sdk = null;
+    return null;
+  }
   const { trace } = require('@opentelemetry/api');
   tracer = trace.getTracer(OTEL_SERVICE_NAME, PROTOCOL_VERSION);
   return tracer;
@@ -119,9 +128,14 @@ export function endPipelineSpan(span, status = 'SUCCESS', attributes = {}) {
   span.end();
 }
 
-export function shutdown() {
+export async function shutdown() {
   if (sdk) {
-    return sdk.shutdown();
+    try {
+      await sdk.shutdown();
+    } catch {
+      console.warn('[otel-spans] OpenTelemetry SDK shutdown failed (no collector reachable) — ignoring.');
+    }
+    return Promise.resolve();
   }
   return Promise.resolve();
 }

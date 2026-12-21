@@ -120,7 +120,14 @@ export class JurisdictionLoader {
    */
   validateLegalStackRef(profile) {
     if (!profile.legal_stack_ref) return;
-    const stackPath = path.resolve(repoRoot, profile.legal_stack_ref);
+    const resolvedRoot = path.resolve(repoRoot);
+    const stackPath = path.resolve(resolvedRoot, profile.legal_stack_ref);
+    if (!stackPath.startsWith(resolvedRoot + path.sep)) {
+      throw new Error(
+        `[jurisdiction-loader] legal_stack_ref "${profile.legal_stack_ref}" escapes repository root ` +
+          `for profile "${profile.profile_id}"`
+      );
+    }
     if (!fs.existsSync(stackPath)) {
       throw new Error(
         `[jurisdiction-loader] legal_stack_ref "${profile.legal_stack_ref}" not found at ${stackPath} ` +
