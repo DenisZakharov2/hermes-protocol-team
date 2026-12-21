@@ -279,7 +279,7 @@ describe('executionPlanInvariantErrors', () => {
     expect(errors.some((e) => e.includes('LEGAL_CONCEPT.provider must be non-empty after trim'))).toBe(true);
   });
 
-  it('REJECTED после финального APPROVED вステージ_gate_history → ошибка', () => {
+  it('REJECTED после финального APPROVED в stage_gate_history → ошибка', () => {
     const bad = validPlan();
     const errors = orchestrationOutputInvariantErrors({
       project_id: PROJECT_ID,
