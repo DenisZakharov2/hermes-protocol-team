@@ -41,8 +41,8 @@
 
 ## 4. Связанные документы
 
-- [`Hermes_Protocol_Constitution.md`](../Hermes_Protocol_Constitution.md) — Раздел IV, регламент правового аудита.
-- [`02-team-guide.md`](02-team-guide.md) — роли и регуляторный стек агентов.
-- [`04-quality.md`](04-quality.md) — ось Security & Data Protection.
-- [`legal-compliance-counsel`](../skills/legal-compliance-counsel/SKILL.md) — юридический анализ и прецеденты.
-- [`business-analyst`](../skills/business-analyst/SKILL.md) — регуляторные требования в BRD и NFR.
+- [`Hermes_Protocol_Constitution.md`](../../../Hermes_Protocol_Constitution.md) — Раздел IV, регламент правового аудита.
+- [`02-team-guide.md`](../../../docs/02-team-guide.md) — роли и регуляторный стек агентов.
+- [`04-quality.md`](../../../docs/04-quality.md) — ось Security & Data Protection.
+- [`legal-compliance-counsel`](../../../skills/legal-compliance-counsel/SKILL.md) — юридический анализ и прецеденты.
+- [`business-analyst`](../../../skills/business-analyst/SKILL.md) — регуляторные требования в BRD и NFR.

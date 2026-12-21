@@ -29,10 +29,13 @@ const DANGEROUS_PATTERNS = [
   { name: 'javascript-uri', re: /javascript\s*:/gi },
   // Обфускация control-символами/пробелами внутри схемы: java\tscript:, j a v a...
   { name: 'javascript-uri-obfuscated', re: /j[\s\x00-\x20]*a[\s\x00-\x20]*v[\s\x00-\x20]*a[\s\x00-\x20]*s[\s\x00-\x20]*c[\s\x00-\x20]*r[\s\x00-\x20]*i[\s\x00-\x20]*p[\s\x00-\x20]*t\s*:/gi },
-  { name: 'data-html', re: /data\s*:\s*text\/html/gi },
+  { name: 'vbscript-uri', re: /vbscript\s*:/gi },
+  { name: 'data-html', re: /data\s*:\s*(?:text\/html|text\/javascript|application\/javascript|image\/svg\+xml)/gi },
   { name: 'eval-call', re: /\beval\s*\(/gi },
   { name: 'function-constructor', re: /\bnew\s+Function\s*\(/gi },
-  { name: 'iframe-object', re: /<(iframe|object|embed)\b[^>]*>/gi },
+  { name: 'iframe-object', re: /<(iframe|object|embed|base)\b[^>]*>/gi },
+  { name: 'meta-refresh', re: /<meta\b[^>]*http-equiv\s*=\s*(?:"refresh"|'refresh'|refresh)[^>]*>/gi },
+  { name: 'style-tag', re: /<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>/gi },
 ];
 
 const MAX_FIXPOINT_ITERATIONS = 25;
@@ -117,7 +120,14 @@ function removeDangerousComments(text, appliedRules) {
     }
     const end = text.indexOf('-->', start + 4);
     if (end === -1) {
-      out += text.slice(i);
+      // Незакрытый комментарий с injection-ключевыми словами не должен просачиваться в выход
+      const unclosed = text.slice(start + 4);
+      if (DANGEROUS_COMMENT_RE.test(unclosed)) {
+        appliedRules.add('dangerous-html-comment');
+        out += text.slice(i, start);
+      } else {
+        out += text.slice(i);
+      }
       break;
     }
     const comment = text.slice(start + 4, end);

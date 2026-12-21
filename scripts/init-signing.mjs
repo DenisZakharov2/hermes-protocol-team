@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from './lib/repo-root.mjs';
 import { generateEd25519KeyPair, fingerprintPublicKey } from './lib/signed-artifact.mjs';
+import { writeAtomic } from './lib/atomic-write.mjs';
 
 const KEY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -73,9 +74,6 @@ for (let i = 0; i < args.length; i += 1) {
     if (!keyId) usageError('--key-id= requires a non-empty value');
   } else if (arg === '--remove-demo') {
     removeDemo = true;
-  } else if (arg === '--help' || arg === '-h') {
-    printUsage();
-    process.exit(0);
   } else if (arg.startsWith('--')) {
     usageError('unknown option: ' + arg);
   }
@@ -134,7 +132,7 @@ if (removeDemo) {
 }
 pinsConfig.keys.push({ key_id: keyId, algorithm: 'ed25519', fingerprint });
 try {
-  fs.writeFileSync(pinsPath, JSON.stringify(pinsConfig, null, 2) + '\n');
+  writeAtomic(pinsPath, JSON.stringify(pinsConfig, null, 2) + '\n');
 } catch (error) {
   console.error('\u274C Key files written, but failed to update ' + pinsPath + ': ' + error.message);
   console.error('   Pin manually: ' + keyId + ' ' + fingerprint);

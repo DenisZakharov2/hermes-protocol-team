@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * sign-artifact — подписать артефакт своим ключом (создание создаёт ключ
+ * sign-artifact — подписать артефакт своим ключом (ключ создаёт
  * пользователь сам через `npm run init:signing`; подпись опциональна).
  *
  * Режимы:
@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from './lib/repo-root.mjs';
 import { createSignedArtifact } from './lib/signed-artifact.mjs';
+import { writeAtomic } from './lib/atomic-write.mjs';
 
 function printUsage() {
   console.error(`
@@ -145,7 +146,7 @@ if (signed.schema_version) ordered.schema_version = signed.schema_version;
 
 const output = `${JSON.stringify(ordered, null, 2)}\n`;
 if (outPath) {
-  fs.writeFileSync(outPath, output);
+  writeAtomic(outPath, output);
   console.error(`✅ Signed artifact written to ${outPath} (key_id: ${keyId})`);
 } else {
   process.stdout.write(output);

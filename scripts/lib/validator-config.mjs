@@ -37,6 +37,22 @@ export function loadPolicyConfig(schemasDir) {
   if (!Number.isInteger(config.limits.self_healing_max_attempts) || config.limits.self_healing_max_attempts < 1) {
     throw new Error(`${configPath}: limits.self_healing_max_attempts должно быть положительным целым`);
   }
+  if (
+    config.limits.legal_checkin_max_iterations !== undefined &&
+    (!Number.isInteger(config.limits.legal_checkin_max_iterations) || config.limits.legal_checkin_max_iterations < 1)
+  ) {
+    throw new Error(`${configPath}: limits.legal_checkin_max_iterations должно быть положительным целым`);
+  }
+  if (config.security?.allowed_signature_algorithms !== undefined) {
+    const allowedAlgs = config.security.allowed_signature_algorithms;
+    if (
+      !Array.isArray(allowedAlgs) ||
+      allowedAlgs.length === 0 ||
+      !allowedAlgs.every((a) => ['ed25519', 'ecdsa-p256-sha256'].includes(a))
+    ) {
+      throw new Error(`${configPath}: security.allowed_signature_algorithms должен быть непустым массивом из [ed25519, ecdsa-p256-sha256]`);
+    }
+  }
   const axes = config.quality?.axes;
   if (!Array.isArray(axes) || axes.length === 0 || !axes.every((a) => typeof a === 'string' && a.length > 0)) {
     throw new Error(`${configPath}: quality.axes должен быть непустым массивом строк (единый источник списка осей качества)`);

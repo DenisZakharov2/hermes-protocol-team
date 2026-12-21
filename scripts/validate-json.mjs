@@ -100,16 +100,6 @@ for (const schemaFile of contractSchemaFiles) {
   schemaCache.set(schemaFile, schema);
 }
 
-// Единственный нормативный источник весов качества. definitions.schema.json
-// описывает только форму объекта и не хранит значения (иначе появляется второй источник).
-const QUALITY_WEIGHT_KEYS = [
-  'accuracy_and_grounding',
-  'security',
-  'cross_artifact_consistency',
-  'structural_completeness',
-  'practical_executability',
-];
-
 // Общие загрузчики конфигов (lib/validator-config.mjs): fail-closed —
 // битый/отсутствующий policy-config, веса, allow-list или pipeline
 // валят запуск проще, чем молча откатываться на дефолты (handoff п.6).
@@ -120,6 +110,7 @@ try {
   console.error(`❌ ${error.message}`);
   process.exit(1);
 }
+const QUALITY_WEIGHT_KEYS = POLICY_CONFIG.quality.axes;
 console.log(`📋 Policy config loaded: tolerance.quality_score=${POLICY_CONFIG.tolerance.quality_score}, limits.user_prompt_max_chars=${POLICY_CONFIG.limits.user_prompt_max_chars}, pipeline.mandatory_stages=${POLICY_CONFIG.pipeline.mandatory_stages}`);
 
 let QUALITY_WEIGHTS;
@@ -177,7 +168,7 @@ const {
   sourceAllowlist: SOURCE_ALLOWLIST,
   allowlistPath: SOURCE_ALLOWLIST_PATH,
   mandatoryPipeline: MANDATORY_PIPELINE,
-  publicKeysDir: path.join(repoRoot, 'memory', 'keys', 'public'),
+  publicKeysDir: path.resolve(repoRoot, POLICY_CONFIG.security?.public_keys_path || path.join('memory', 'keys', 'public')),
   trustedKeys: TRUSTED_KEYS,
 });
 

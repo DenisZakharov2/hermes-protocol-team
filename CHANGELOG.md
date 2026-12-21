@@ -16,6 +16,21 @@
 - **validate:** legal_contour freshness is warning-only for repo content ([ca2c98d](https://github.com/DenisZakharov2/hermes-protocol-team/commit/ca2c98d72fdfe019fd303ba233419f843cb66704))
 - **validators:** item-6 parity — shared invariants/config libs for bin and scripts ([002aabc](https://github.com/DenisZakharov2/hermes-protocol-team/commit/002aabc860f496f38e3a342a76799d97a31ecde3))
 
+## [5.7.1] - 2026-12-21
+
+### Fixed
+
+- Применён пакет независимого аудита v5.7.0 → v5.7.1 (8 атомарных патчей): исправлены баги, уязвимости безопасности, проблемы производительности, опечатки и битые ссылки.
+- **bin/hermes-validate.mjs:** unification `options` (freshnessMode/warnings) для 4 инвариантов legal_contour (BUG-1); `--self-test` через `tests/fixtures/invalid/manifest.json` + вариантные примеры (BUG-3); `inferSchemaFromFilename` + `--help` (BUG-7); `require_signed_artifacts` enforcement (SEC-2); новый флаг `--freshness-mode <warn|error>`.
+- **implementations/telemetry/otel-spans.mjs:** `createRequire(import.meta.url)` вместо CommonJS `require` в ESM (BUG-2); `initTracer`/`shutdown` устойчивы к отсутствию OTEL-коллектора.
+- **scripts/lib/jurisdiction-loader.mjs:** закрыт path traversal в `validateLegalStackRef` (SEC-1).
+- **scripts/lib/invariants.mjs:** `legal_checkin_max_iterations` применяется отдельно от `self_healing_max_attempts` (BUG-6).
+- **scripts/simulate-pipeline.mjs:** при `--json` текстовые логи → `stderr` (BUG-4); `injectionDetected === true` блокирует выполнение + `flight_log` ERROR/BLOCKED (SEC-3); `--freshness-mode warn` для репозиторных артефактов.
+- **scripts/detect-prompt-injection.mjs / sanitize-deliverable.mjs:** Unicode-границы, переносы строк, незакрытые HTML-комментарии, новые векторы XSS (`vbscript:`, `data:text/javascript`, `<base>`, `<meta http-equiv="refresh">`, `<style>`) (SEC-4, SEC-5).
+- **scripts/init-signing.mjs / sign-artifact.mjs:** `writeAtomic` для ключей и подписей; удалена дублирующая ветка `--help` (BUG-8, SEC-6).
+- **docker-compose.yml:** убран нерабочий `curl`-healthcheck Jaeger, дефолтная команда `--self-test` (BUG-5).
+- **skills/hermes-orchestrator/SKILL.md, memory/domain_knowledge/regulatory/ru_banking.md:** опечатки (`orchestratяра`, `duplicates-feed`), ссылки на ключи/битые относительные ссылки, синхронизация с fail-closed кодом (SEC-7, ARCH-2).
+
 ## [5.6.0](https://github.com/DenisZakharov2/hermes-protocol-team/compare/v5.5.1...v5.6.0) (2026-12-17)
 
 ### Features

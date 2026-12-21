@@ -192,9 +192,9 @@ version: 5.7.0
 
 Перед каждым этапу и при завершении проекта оркестратор выполняет следующие шаги:
 
-1. **Загрузить `jurisdiction_profile`** — через `scripts/lib/jurisdiction-loader.mjs` (`JurisdictionLoader.load(profileId)`). Профиль по умолчанию `RU_BANKING_2026`. Использовать `source_allowlist` для валидации источников исследований, `legal_stack_ref` для правовой экспертизы, `domain_contexts` для определения допустимых доменов. При отсутствии профиля — fallback на глобальный allow-list (совместимость v4.2).
+1. **Загрузить `jurisdiction_profile`** — через `scripts/lib/jurisdiction-loader.mjs` (`JurisdictionLoader.load(profileId)`). Профиль по умолчанию `RU_BANKING_2026`. Использовать `source_allowlist` для валидации источников исследований, `legal_stack_ref` для правовой экспертизы, `domain_contexts` для определения допустимых доменов. Поведение загрузчика — **fail-closed** (отсутствующий или битый профиль бросает ошибку; глобальный allow-list доступен только через явный `loadGlobalFallback()`).
 
-2. **Подписать артефакты** — перед записью в `memory/cases/{project_id}/`: валидировать артефакт по своей JSON-схеме, вычислить `content_hash` через `scripts/lib/signed-artifact.mjs` (`computeContentHash`), при флаге `require_signed_artifacts` в `policy-config.json` подписать закрытым ключом orchestratяра и обернуть в `signed_artifact` (схема `schemas/signed_artifact.schema.json`). Публичные ключи в `memory/keys/public/`.
+2. **Подписать артефакты** — перед записью в `memory/cases/{project_id}/`: валидировать артефакт по своей JSON-схеме, вычислить `content_hash` через `scripts/lib/signed-artifact.mjs` (`computeContentHash`), при флаге `require_signed_artifacts` в `policy-config.json` подписать закрытым ключом оркестратора и обернуть в `signed_artifact` (схема `schemas/signed_artifact.schema.json`). Публичные ключи в `memory/keys/public/`.
 
 3. **Записать `execution_metrics`** — на каждом этапе фиксировать `stage_code`, `agent_id`, `duration_ms`, `status` в `stage_metrics`. При завершении проекта сформировать `execution_metrics.json` (схема `schemas/execution_metrics.schema.json`) рядом с `hermes_flight_log.json`. Поля: `project_id`, `started_at`, `finished_at`, `total_tokens`, `total_cost_usd`, `overall_quality_score`, `human_approval_count`, `schema_version`.
 
@@ -292,14 +292,14 @@ version: 5.7.0
    - при включённом флаге `require_signed_artifacts` в `policy-config.json` — подписать артефакт закрытым ключом оркестратора;
    - обернуть артефакт в объект `signed_artifact` (схема `schemas/signed_artifact.schema.json`).
 3. **Верификация при чтении**: любой агент (или валидатор `hermes-validate`) при чтении артефакта должен проверять целостность `content_hash`. При несовпадении артефакт считается недоверенным (`trust_level: untrusted`).
-4. **Публичные ключи**: хранятся в `memory/keys/public/` (например, `agent-orchestrator-2026.pub`). Верификация подписи использует `crypto.verify` (Ed25519 / ECDSA-P256-SHA256).
+4. **Публичные ключи**: хранятся в `memory/keys/public/` (например, `demo-2026.pub` для примера или собственный `<key_id>.pub`, созданный через `npm run init:signing` и запиненный в `schemas/common/trusted-keys.json`). Верификация подписи использует `crypto.verify` (Ed25519 / ECDSA-P256-SHA256).
 5. **Поля `signed_artifact`**: `artifact_type`, `artifact`, `producer_agent_id`, `produced_at`, `content_hash`, `signature`, `trust_level`, опционально `project_id`, `parent_hashes`, `schema_version`.
 
 ### 9.2. Ссылки
 
 - Reference implementation: `scripts/lib/signed-artifact.mjs` (`computeContentHash`, `verifySignedArtifact`, `createSignedArtifact`, `generateEd25519KeyPair`).
 - Схема: `schemas/signed_artifact.schema.json`.
-- Публичный ключ оркестратора: `memory/keys/public/agent-orchestrator-2026.pub`.
+- Публичные ключи и пиннинг: `memory/keys/public/demo-2026.pub` (demo) и `schemas/common/trusted-keys.json` (создание своего ключа: `npm run init:signing`).
 - Пример: `examples/signed_artifact.example.json`.
 
 ---
@@ -316,7 +316,7 @@ version: 5.7.0
    - ссылку на legal stack (`legal_stack_ref`);
    - допустимые `domain_contexts` (например, `RETAIL_BANKING`, `INVESTMENT`, `PAYMENTS`);
    - правила маскирования PII.
-3. **Fallback**: при отсутствии профиля используется глобальный allow-list (`schemas/common/source-allowlist.json`) — совместимость с v4.2.
+3. **Fail-closed и глобальный fallback**: `JurisdictionLoader.load(profileId)` работает в режиме **fail-closed** (отсутствующий или невалидный профиль — исключение, а не молчаливый откат). Явный глобальный режим (`schemas/common/source-allowlist.json`) доступен только через `loadGlobalFallback()`.
 4. **Загрузка**: через reference-модуль `scripts/lib/jurisdiction-loader.mjs` (`JurisdictionLoader.load(profileId)`, `isHostAllowed(hostname)`). Профиль по умолчанию — `RU_BANKING_2026` (`memory/domain_knowledge/jurisdictions/RU_BANKING_2026.json`).
 5. **Флаги политики**: `require_signed_artifacts`, `allow_custom_pipelines`, `allow_parallel_stages` — задаются в `policy-config.json`.
 
@@ -339,7 +339,7 @@ version: 5.7.0
 2. **Обязательные поля**: `project_id`, `started_at`, `stage_metrics` (массив).
 3. **Поля этапа в `stage_metrics[]`**: `stage_code`, `agent_id`, `duration_ms`, `status` (`SUCCESS | FAILED | ESCALATED | SKIPPED | RETRY`), опционально `token_usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`, `cached_tokens`), `cost_usd`, `retry_count`, `error_code`, `model`, `provider` (фактический маршрут исполнения этапа, см. §6.2).
 4. **Итоговые поля проекта**: `finished_at`, `total_tokens`, `total_cost_usd`, `overall_quality_score` (0–100), `human_approval_count`, `schema_version`.
-5. **Связь с `flight_log`**: поля `duration_ms`, `tokens_used`, `model` из `hermes_flight_log.json` (раздел 7.1) duplicates-feed в `execution_metrics` на уровне этапа.
+5. **Связь с `flight_log`**: поля `duration_ms`, `tokens_used`, `model` из `hermes_flight_log.json` (раздел 7.1) дублируются в `execution_metrics` на уровне этапа.
 6. **OpenTelemetry spans**: при настроенном OpenTelemetry создавать span для каждого этапа конвейера.
 
 ### 11.2. Ссылки
