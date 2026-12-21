@@ -4,15 +4,15 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Validation](https://github.com/DenisZakharov2/hermes-protocol-team/actions/workflows/validate.yml/badge.svg)
 
-> **Статус:** версия 5.7.0 — действующая
+> **Статус:** версия 5.7.1 — действующая
 >
 > **Лицензия:** MIT
 >
 > **Целевая юрисдикция:** конфигурируется через `jurisdiction_profile` (по умолчанию — Российская Федерация, банковская и финансовая сфера)
 >
-> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.7.0**
+> **Конституция:** [Hermes_Protocol_Constitution.md](Hermes_Protocol_Constitution.md) **v5.7.1**
 
-## Новые возможности v5.7.0
+## Новые возможности v5.7.1
 
 - **Безопасный wipe симулятора** — `--output-dir` обязан лежать строго внутри репозитория или tmp-каталога: корень репозитория, домашний каталог и `/` отклоняются до запуска симуляции.
 - **Честный промпт-детектор** — поля результата переименованы (`sanitized/wasSanitized` → `normalized/wasModified/injectionDetected`): модуль детектирует инъекции, но не удаляет payload. ⚠️ Breaking change для потребителей, читавших `.sanitized`.
