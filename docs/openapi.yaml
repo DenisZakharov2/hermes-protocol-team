@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hermes Protocol API
-  version: 5.7.0
+  version: 5.7.1
   description: |-
     Hermes Protocol — Multi-Agent AI System for Banking/Fintech Projects.
 
